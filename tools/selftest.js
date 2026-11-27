@@ -13,12 +13,19 @@ const os = require('node:os')
 const path = require('node:path')
 
 const core = require('../src')
-const { platforms, retroArchCores, emulatorConfig, EmulatorRegistry, configFile, wiring } = core
+const { platforms, retroArchCores, emulatorConfig, EmulatorRegistry, configFile, wiring, library } = core
 
 const root = path.join(__dirname, '..')
 const version = fs.readFileSync(path.join(root, 'VERSION'), 'utf8').trim()
 const baseline = JSON.parse(fs.readFileSync(path.join(root, 'data', 'baseline', 'slugs.json'), 'utf8'))
 const temp = fs.mkdtempSync(path.join(os.tmpdir(), 'netshell-core-selftest-'))
+
+/** Writes a throwaway file, with its folders, and hands back its path. */
+function fixture(file, bytes = 'x') {
+  fs.mkdirSync(path.dirname(file), { recursive: true })
+  fs.writeFileSync(file, bytes)
+  return file
+}
 
 let checks = 0
 let failures = 0
@@ -353,6 +360,88 @@ try {
     const folders = wiring.romFolders(path.join(temp, 'ROMS'))
     assert.equal(folders.length, baseline.count)
     assert.equal(folders.find((folder) => folder.slug === 'psx').folder, path.join(temp, 'ROMS', 'psx'))
+  })
+
+  check('library lists only a platform\'s extensions, at the depth it is given', () => {
+    const root = path.join(temp, 'listing')
+    const platform = platforms.find('snes')
+    fixture(path.join(root, 'snes', 'Alpha.sfc'))
+    fixture(path.join(root, 'snes', 'Beta.txt'))
+    fixture(path.join(root, 'snes', 'Disc1', 'Inner.sfc'))
+    fixture(path.join(root, 'snes', 'Disc1', 'Disc2', 'Deeper', 'Too.sfc'))
+
+    const shallow = library.listRoms(path.join(root, 'snes'), platform, { maxDepth: 0 })
+    assert.deepEqual(shallow.map((game) => game.title), ['Alpha'])
+
+    const deep = library.listRoms(path.join(root, 'snes'), platform, { maxDepth: 1 })
+    assert.deepEqual(deep.map((game) => game.title), ['Alpha', 'Inner'])
+    assert.equal(deep[0].extension, '.sfc')
+    assert.equal(deep[0].path, path.join(root, 'snes', 'Alpha.sfc'))
+
+    const capped = library.listRoms(path.join(root, 'snes'), platform, { maxDepth: 3, maxGames: 1 })
+    assert.equal(capped.length, 1)
+
+    assert.throws(() => library.listRoms(root, 'not-a-system'), /not in the platform table/)
+  })
+
+  check('library resolves the registry first, then the core map', () => {
+    const install = path.join(temp, 'RetroArch')
+    const retroArch = { id: 'retroarch', name: 'RetroArch', exePath: path.join(install, 'retroarch.exe'), installDir: install }
+    const registry = new EmulatorRegistry()
+    registry.set('psx', path.join(temp, 'DuckStation', 'duckstation-qt-x64-ReleaseLTCG.exe'))
+
+    const picked = library.launcherFor('psx', { registry, found: [retroArch] })
+    assert.equal(picked.source, 'registry')
+    assert.equal(picked.config.emulatorPath, path.join(temp, 'DuckStation', 'duckstation-qt-x64-ReleaseLTCG.exe'))
+    assert.equal(library.launcherName(picked), 'DuckStation')
+
+    const automatic = library.launcherFor('snes', { registry, found: [retroArch] })
+    assert.equal(automatic.source, 'core-map')
+    assert.equal(library.launcherName(automatic), 'RetroArch')
+    assert.ok(automatic.config.argumentTemplate.includes(retroArchCores.getCoreFileName('snes')))
+
+    assert.equal(library.launcherFor('snes', { registry, found: [] }), null)
+    assert.equal(library.launcherFor('psx', { found: [] }), null)
+  })
+
+  check('library builds argv the template asks for', () => {
+    const romPath = path.join(temp, 'Sony PlayStation', 'Game One.chd')
+    const built = library.buildCommand(
+      { config: { emulatorPath: path.join(temp, 'retroarch.exe'), argumentTemplate: '-L "cores\\snes9x_libretro.dll" "{rom}"' } },
+      romPath,
+    )
+    assert.equal(built.emulatorPath, path.join(temp, 'retroarch.exe'))
+    assert.deepEqual(built.args, ['-L', 'cores\\snes9x_libretro.dll', romPath])
+
+    const standalone = library.buildCommand({ emulatorPath: path.join(temp, 'duckstation.exe') }, romPath)
+    assert.deepEqual(standalone.args, [romPath])
+  })
+
+  check('library scans folders into one sorted library', () => {
+    const root = path.join(temp, 'scanned')
+    fixture(path.join(root, 'snes', 'One.sfc'))
+    fixture(path.join(root, 'psx', 'Two.chd'))
+    fixture(path.join(root, 'n64', 'readme.txt'))
+
+    const result = library.scan({ romsRoot: root, found: [] })
+    assert.deepEqual(result.platforms.map((platform) => platform.slug), ['psx', 'snes'])
+    assert.deepEqual(result.platforms.map((platform) => platform.count), [1, 1])
+    assert.equal(result.totalGames, 2)
+    assert.equal(result.platforms[0].launcher, null, 'nothing installed means no launcher')
+    assert.equal(result.coreVersion, version)
+    assert.equal(result.platformsKnown, baseline.count)
+    assert.equal(result.romsRoot, root)
+  })
+
+  check('library refuses unknown platforms, foreign paths and missing emulators', () => {
+    const root = path.join(temp, 'guarded')
+    const rom = fixture(path.join(root, 'snes', 'Game.sfc'))
+    const outside = fixture(path.join(temp, 'elsewhere.sfc'))
+
+    assert.throws(() => library.launch({ romsRoot: root, slug: 'not-a-system', romPath: rom }), /not in the platform table/)
+    assert.throws(() => library.launch({ romsRoot: root, slug: 'snes', romPath: outside }), /is not in/)
+    assert.throws(() => library.launch({ romsRoot: root, slug: 'snes', romPath: path.join(root, 'snes', 'Gone.sfc') }), /not there any more/)
+    assert.throws(() => library.launch({ romsRoot: root, slug: 'snes', romPath: rom, found: [] }), /No emulator for Super Nintendo/)
   })
 
   check('unsupported schemaVersion is rejected', () => {

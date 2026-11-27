@@ -35,6 +35,7 @@ data/schema/*.schema.json     JSON Schema for both data files
 src/platforms.js              table reader, romFolder, ensureSlugFoldersExist, extension lookup
 src/retroarch-cores.js        core filename lookup (name + _libretro.dll)
 src/emulator-config.js        exe + argument template ({rom} substitution)
+src/library.js                ROM folder walk, launcher resolution, guarded launch
 src/emulator-registry.js      per-app "which emulator for which platform" store
 src/config-file.js            flat/INI/TOML upsert: idempotent, keeps line endings, creates dirs
 src/emulator-wiring.js        detection + BIOS folders, RetroArch system_directory, RetroAchievements
@@ -89,6 +90,12 @@ registry.save(path.join(appData, 'emulators.json'))
 const found = core.wiring.detectEmulators()           // installed emulators, from disk
 core.wiring.wireBios(found[0], { biosRoot, romsRoot }) // [{ file, changed }] - no-op when already set
 core.wiring.applyAchievements({ username, token, emulators: found })
+
+// The library behind a ROM grid: pass the app's own ROM root and registry, get one list back.
+const library = core.library.scan({ romsRoot, registry })  // platforms with games, each with a launcher
+const one = core.library.scan({ romsRoot }).platforms[0]
+core.library.launch({ romsRoot, slug: one.slug, romPath: one.games[0].path, registry })
+core.library.buildCommand(one.launcher, one.games[0].path)  // { emulatorPath, args }, without spawning
 ```
 
 Every call is synchronous and uses `node:` built-ins only, so it works unchanged in the main
