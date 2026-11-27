@@ -36,6 +36,8 @@ src/platforms.js              table reader, romFolder, ensureSlugFoldersExist, e
 src/retroarch-cores.js        core filename lookup (name + _libretro.dll)
 src/emulator-config.js        exe + argument template ({rom} substitution)
 src/emulator-registry.js      per-app "which emulator for which platform" store
+src/config-file.js            flat/INI/TOML upsert: idempotent, keeps line endings, creates dirs
+src/emulator-wiring.js        detection + BIOS folders, RetroArch system_directory, RetroAchievements
 src/index.js                  the one entry point: require('./vendor/netshell-core')
 tools/import-platform-data.mjs  regenerates the three data files from upstream source
 tools/verify-core.mjs         shape checks + the append-only slug contract
@@ -47,9 +49,19 @@ tools/sync-to-app.sh          vendors this folder into an app, or checks for dri
 list can read the JSON directly — useful in an Electron renderer, where a `require` of the
 module is less convenient.
 
-Not yet in here (lands with the apps that need it, in this order): `src/config-file.js` (the
-flat/INI/TOML upsert), `src/emulator-wiring.js` (BIOS + RetroArch core + RetroAchievements
-writers), then the Steam/Epic/GOG scanners and the aria2/Real-Debrid clients.
+Not yet in here (lands with the apps that need it, in this order): the Steam/Epic/GOG
+scanners, then the aria2/Real-Debrid clients.
+
+### Which emulators the wiring knows about
+
+`src/emulator-wiring.js` detects RetroArch, PCSX2, DuckStation, melonDS, MAME and Dolphin in
+the usual install roots and Steam libraries (pass `overrides` for anything installed elsewhere).
+BIOS wiring covers RetroArch (`system_directory`), PCSX2 (`[Folders] Bios`), DuckStation
+(`[BIOS] SearchDirectory`), melonDS (`DS.BIOS9Path`/`BIOS7Path`/`FirmwarePath`) and MAME
+(`rompath`). RetroAchievements covers RetroArch, Dolphin and PCSX2, with PCSX2's token going into
+`secrets.ini` rather than `PCSX2.ini`. Dolphin, Xenia, Cemu, Azahar, Vita3K, RPCS3, Supermodel and
+xemu are deliberately untouched: they need no BIOS, or their exact config key is not confirmed, and
+a guessed key fails silently.
 
 ## Using it from an app
 
@@ -73,6 +85,10 @@ core.retroArchCores.getCoreFileName('snes')           // 'snes9x_libretro.dll', 
 const registry = core.EmulatorRegistry.load(path.join(appData, 'emulators.json'))
 registry.set('psx', duckStationExe)                   // rejects slugs not in the table
 registry.save(path.join(appData, 'emulators.json'))
+
+const found = core.wiring.detectEmulators()           // installed emulators, from disk
+core.wiring.wireBios(found[0], { biosRoot, romsRoot }) // [{ file, changed }] - no-op when already set
+core.wiring.applyAchievements({ username, token, emulators: found })
 ```
 
 Every call is synchronous and uses `node:` built-ins only, so it works unchanged in the main

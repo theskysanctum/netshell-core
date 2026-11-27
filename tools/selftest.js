@@ -13,7 +13,7 @@ const os = require('node:os')
 const path = require('node:path')
 
 const core = require('../src')
-const { platforms, retroArchCores, emulatorConfig, EmulatorRegistry } = core
+const { platforms, retroArchCores, emulatorConfig, EmulatorRegistry, configFile, wiring } = core
 
 const root = path.join(__dirname, '..')
 const version = fs.readFileSync(path.join(root, 'VERSION'), 'utf8').trim()
@@ -137,6 +137,222 @@ try {
     fs.writeFileSync(file, '{ not json')
     const loaded = EmulatorRegistry.load(file)
     assert.deepEqual(loaded.configuredSlugs(), [])
+  })
+
+  check('config-file: flat upsert is idempotent and keeps CRLF', () => {
+    const file = path.join(temp, 'cfg', 'retroarch.cfg')
+    fs.mkdirSync(path.dirname(file), { recursive: true })
+    fs.writeFileSync(file, 'video_fullscreen = "true"\r\n')
+
+    assert.equal(configFile.setFlatValue(file, 'system_directory', 'C:\\BIOS').changed, true)
+    const text = fs.readFileSync(file, 'utf8')
+    assert.ok(text.includes('video_fullscreen = "true"\r\n'))
+    assert.ok(text.includes('system_directory = "C:\\BIOS"\r\n'))
+    assert.ok(!/[^\r]\n/.test(text), 'existing CRLF endings are preserved')
+
+    assert.equal(configFile.setFlatValue(file, 'system_directory', 'C:\\BIOS').changed, false)
+    assert.equal(configFile.setFlatValue(file, 'SYSTEM_DIRECTORY', 'C:\\BIOS').changed, false)
+    assert.equal(configFile.getFlatValue(file, 'system_directory'), 'C:\\BIOS')
+  })
+
+  check('config-file: INI upserts inside the right section', () => {
+    const file = path.join(temp, 'cfg', 'PCSX2.ini')
+
+    assert.equal(configFile.setIniValue(file, 'Folders', 'Bios', 'C:\\BIOS\\PCSX2').changed, true)
+    assert.equal(configFile.getIniValue(file, 'Folders', 'Bios'), 'C:\\BIOS\\PCSX2')
+    assert.equal(configFile.setIniValue(file, 'Folders', 'Bios', 'C:\\BIOS\\PCSX2').changed, false)
+
+    fs.writeFileSync(file, '[A]\r\nx = 1\r\n\r\n[B]\r\ny = 2\r\n')
+    configFile.setIniValue(file, 'A', 'z', '3')
+    const lines = fs.readFileSync(file, 'utf8').split('\r\n')
+    assert.ok(lines.indexOf('z = 3') < lines.indexOf('[B]'), 'new key lands in section A, not B')
+    assert.equal(configFile.getIniValue(file, 'B', 'y'), '2')
+
+    configFile.setIniValue(file, 'C', 'k', 'v')
+    assert.ok(fs.readFileSync(file, 'utf8').includes('[C]\r\nk = v'))
+    assert.equal(configFile.getIniValue(file, 'C', 'k'), 'v')
+    assert.equal(configFile.getIniValue(file, 'nope', 'k'), null)
+  })
+
+  check('config-file: TOML escapes backslashes', () => {
+    const file = path.join(temp, 'cfg', 'melonDS.toml')
+    configFile.setTomlString(file, 'DS.BIOS9Path', 'C:\\BIOS\\melonDS\\bios9.bin')
+    assert.ok(fs.readFileSync(file, 'utf8').includes('DS.BIOS9Path = "C:\\\\BIOS\\\\melonDS\\\\bios9.bin"'))
+    assert.equal(configFile.setTomlString(file, 'DS.BIOS9Path', 'C:\\BIOS\\melonDS\\bios9.bin').changed, false)
+  })
+
+  check('detection finds emulators under a search root and skips absent ones', () => {
+    const root = path.join(temp, 'installs')
+    for (const [dir, exe] of [
+      ['RetroArch', 'retroarch.exe'],
+      ['PCSX2', 'pcsx2-qt.exe'],
+      ['melonDS', 'melonDS.exe'],
+    ]) {
+      fs.mkdirSync(path.join(root, dir), { recursive: true })
+      fs.writeFileSync(path.join(root, dir, exe), '')
+    }
+
+    const found = wiring.detectEmulators({ env: {}, extraRoots: [root] })
+    const ids = found.map((emulator) => emulator.id)
+    assert.deepEqual(ids.sort(), ['melonds', 'pcsx2', 'retroarch'])
+    const retroArch = found.find((emulator) => emulator.id === 'retroarch')
+    assert.equal(retroArch.installDir, path.join(root, 'RetroArch'))
+    assert.equal(retroArch.bios, true)
+  })
+
+  check('BIOS wiring: RetroArch gets system_directory, a cores folder and its BIOS subfolder', () => {
+    const installDir = path.join(temp, 'emu', 'RetroArch')
+    fs.mkdirSync(installDir, { recursive: true })
+    const biosRoot = path.join(temp, 'BIOS')
+    const romsRoot = path.join(temp, 'ROMS')
+    const emulator = { id: 'retroarch', name: 'RetroArch', installDir, exePath: path.join(installDir, 'retroarch.exe') }
+
+    assert.equal(wiring.wireBios(emulator, { biosRoot, romsRoot })[0].changed, true)
+    assert.equal(configFile.getFlatValue(path.join(installDir, 'retroarch.cfg'), 'system_directory'), biosRoot)
+    assert.ok(fs.existsSync(path.join(installDir, 'cores')))
+    assert.ok(fs.existsSync(path.join(biosRoot, 'RetroArch')))
+    assert.equal(wiring.wireBios(emulator, { biosRoot, romsRoot })[0].changed, false)
+  })
+
+  check('BIOS wiring: PCSX2 follows its portable.ini, otherwise Documents', () => {
+    const biosRoot = path.join(temp, 'BIOS')
+
+    const portableDir = path.join(temp, 'emu', 'PCSX2-portable')
+    fs.mkdirSync(portableDir, { recursive: true })
+    fs.writeFileSync(path.join(portableDir, 'portable.ini'), '')
+    wiring.wireBios(
+      { id: 'pcsx2', installDir: portableDir, exePath: path.join(portableDir, 'pcsx2-qt.exe') },
+      { biosRoot, documentsDir: path.join(temp, 'unused-docs') },
+    )
+    const portableIni = path.join(portableDir, 'inis', 'PCSX2.ini')
+    assert.ok(fs.existsSync(portableIni))
+    assert.equal(configFile.getIniValue(portableIni, 'Folders', 'Bios'), path.join(biosRoot, 'PCSX2'))
+
+    const installedDir = path.join(temp, 'emu', 'PCSX2-installed')
+    fs.mkdirSync(installedDir, { recursive: true })
+    const documentsDir = path.join(temp, 'Documents')
+    wiring.wireBios(
+      { id: 'pcsx2', installDir: installedDir, exePath: path.join(installedDir, 'pcsx2-qt.exe') },
+      { biosRoot, documentsDir },
+    )
+    assert.ok(fs.existsSync(path.join(documentsDir, 'PCSX2', 'inis', 'PCSX2.ini')))
+    assert.ok(!fs.existsSync(path.join(installedDir, 'inis')), 'non-portable install is left alone')
+  })
+
+  check('BIOS wiring: DuckStation and melonDS', () => {
+    const biosRoot = path.join(temp, 'BIOS')
+
+    const duckDir = path.join(temp, 'emu', 'DuckStation')
+    fs.mkdirSync(duckDir, { recursive: true })
+    fs.writeFileSync(path.join(duckDir, 'portable.txt'), '')
+    wiring.wireBios(
+      { id: 'duckstation', installDir: duckDir, exePath: path.join(duckDir, 'duckstation.exe') },
+      { biosRoot, documentsDir: path.join(temp, 'unused-docs') },
+    )
+    assert.equal(
+      configFile.getIniValue(path.join(duckDir, 'settings.ini'), 'BIOS', 'SearchDirectory'),
+      path.join(biosRoot, 'DuckStation'),
+    )
+
+    const melonDir = path.join(temp, 'emu', 'melonDS')
+    fs.mkdirSync(melonDir, { recursive: true })
+    const changes = wiring.wireBios(
+      { id: 'melonds', installDir: melonDir, exePath: path.join(melonDir, 'melonDS.exe') },
+      { biosRoot },
+    )
+    assert.equal(changes.length, 3)
+    assert.ok(changes.every((change) => change.changed))
+    const toml = fs.readFileSync(path.join(melonDir, 'melonDS.toml'), 'utf8')
+    assert.ok(toml.includes('DS.BIOS9Path'))
+    assert.ok(toml.includes('DS.FirmwarePath'))
+  })
+
+  check('BIOS wiring: MAME appends its folders to an existing rompath', () => {
+    const biosRoot = path.join(temp, 'BIOS')
+    const romsRoot = path.join(temp, 'ROMS')
+    const mameDir = path.join(temp, 'emu', 'mame')
+    fs.mkdirSync(mameDir, { recursive: true })
+    const ini = path.join(mameDir, 'mame.ini')
+    fs.writeFileSync(ini, 'rompath C:\\myroms\r\nskip_gameinfo 1\r\n')
+    const emulator = { id: 'mame', installDir: mameDir, exePath: path.join(mameDir, 'mame.exe') }
+
+    wiring.wireBios(emulator, { biosRoot, romsRoot })
+    const rompath = configFile.getRawLineValue(ini, 'rompath')
+    assert.ok(rompath.startsWith('C:\\myroms;'), 'the existing path is kept first')
+    assert.ok(rompath.split(';').includes(path.join(romsRoot, 'mame')))
+    assert.ok(rompath.split(';').includes(path.join(biosRoot, 'MAME')))
+    assert.ok(fs.readFileSync(ini, 'utf8').includes('skip_gameinfo 1'))
+
+    assert.equal(wiring.wireBios(emulator, { biosRoot, romsRoot })[0].changed, false)
+    assert.throws(() => wiring.wireBios(emulator, { biosRoot }), /ROM root/)
+  })
+
+  check('RetroAchievements: RetroArch, Dolphin and PCSX2 (token in secrets.ini)', () => {
+    const base = path.join(temp, 'ra')
+    const documentsDir = path.join(base, 'Documents')
+    const appDataDir = path.join(base, 'AppData')
+
+    const retroArchDir = path.join(base, 'RetroArch')
+    const dolphinDir = path.join(base, 'Dolphin')
+    const pcsx2Dir = path.join(base, 'PCSX2')
+    for (const dir of [retroArchDir, dolphinDir, pcsx2Dir]) fs.mkdirSync(dir, { recursive: true })
+    fs.writeFileSync(path.join(pcsx2Dir, 'portable.ini'), '')
+
+    const results = wiring.applyAchievements({
+      username: 'player',
+      token: 'secret-token',
+      documentsDir,
+      appDataDir,
+      emulators: [
+        { id: 'retroarch', installDir: retroArchDir, exePath: path.join(retroArchDir, 'retroarch.exe') },
+        { id: 'dolphin', installDir: dolphinDir, exePath: path.join(dolphinDir, 'Dolphin.exe') },
+        { id: 'pcsx2', installDir: pcsx2Dir, exePath: path.join(pcsx2Dir, 'pcsx2-qt.exe') },
+      ],
+    })
+
+    assert.equal(results.length, 3)
+    assert.ok(results.every((result) => !result.error), 'no emulator fails')
+
+    const cfg = path.join(retroArchDir, 'retroarch.cfg')
+    assert.equal(configFile.getFlatValue(cfg, 'cheevos_username'), 'player')
+    assert.equal(configFile.getFlatValue(cfg, 'cheevos_enable'), 'true')
+
+    const dolphinIni = path.join(documentsDir, 'Dolphin Emulator', 'Config', 'RetroAchievements.ini')
+    assert.equal(configFile.getIniValue(dolphinIni, 'Achievements', 'ApiToken'), 'secret-token')
+    assert.equal(configFile.getIniValue(dolphinIni, 'Achievements', 'Enabled'), 'True')
+
+    const inis = path.join(pcsx2Dir, 'inis')
+    assert.equal(configFile.getIniValue(path.join(inis, 'PCSX2.ini'), 'Achievements', 'Username'), 'player')
+    assert.equal(configFile.getIniValue(path.join(inis, 'secrets.ini'), 'Achievements', 'Token'), 'secret-token')
+    assert.equal(configFile.getIniValue(path.join(inis, 'PCSX2.ini'), 'Achievements', 'Token'), null)
+
+    assert.throws(() => wiring.applyAchievements({ token: 'x', emulators: [] }), /username is required/)
+  })
+
+  check('wireAll isolates a failing emulator from the rest', () => {
+    const goodDir = path.join(temp, 'emu', 'RetroArch')
+    const badDir = path.join(temp, 'emu', 'DuckStation')
+    const results = wiring.wireAll({
+      biosRoot: path.join(temp, 'BIOS'),
+      romsRoot: path.join(temp, 'ROMS'),
+      documentsDir: path.join(temp, 'Documents'),
+      emulators: [
+        { id: 'retroarch', installDir: goodDir, exePath: path.join(goodDir, 'retroarch.exe') },
+        { id: 'duckstation', installDir: badDir, exePath: path.join(badDir, 'duckstation.exe') },
+        { id: 'dolphin', installDir: path.join(temp, 'emu', 'Dolphin'), exePath: 'x' },
+      ],
+    })
+
+    assert.equal(results.length, 3)
+    assert.equal(results[0].error, undefined)
+    assert.ok(results[0].changes.length > 0)
+    assert.deepEqual(results[2].changes, [], 'Dolphin is intentionally untouched')
+  })
+
+  check('romFolders points every platform at <root>/<slug>', () => {
+    const folders = wiring.romFolders(path.join(temp, 'ROMS'))
+    assert.equal(folders.length, baseline.count)
+    assert.equal(folders.find((folder) => folder.slug === 'psx').folder, path.join(temp, 'ROMS', 'psx'))
   })
 
   check('unsupported schemaVersion is rejected', () => {
