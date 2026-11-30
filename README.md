@@ -13,8 +13,12 @@ known-good snapshot. Attribution and the upstream MIT notice are in
 
 Three rules make "independent apps, intertwined capability" work:
 
-1. **No shared runtime.** No shared settings file, no daemon, no IPC, no "install the core first".
-   Each app is one self-contained build with its own state.
+1. **No shared runtime.** No daemon, no IPC, no "install the core first". Each app is one
+   self-contained build with its own state. The one file they do share is `api.json` in the profile
+   (`src/api-keys.js`): the API keys typed into the shell's Settings → Credentials. It is read as
+   facts, never used to coordinate — an app that has never seen it behaves exactly as before — and it
+   is the deliberate exception to "one state per app", because a key typed once has to reach every
+   program that spends it.
 2. **Facts come from Windows, not from a sibling app.** Two apps that need to know which emulators
    are installed both detect them from disk/registry using this code. They reach the same answer
    without ever reading each other.
@@ -39,8 +43,10 @@ src/library.js                ROM folder walk, launcher resolution, guarded laun
 src/metadata.js               box art and year: ArcadeItalia for arcade, IGDB for the rest
 src/emulator-registry.js      per-app "which emulator for which platform" store
 src/config-file.js            flat/INI/TOML upsert: idempotent, keeps line endings, creates dirs
-src/emulator-wiring.js        detection + BIOS folders, RetroArch system_directory, RetroAchievements
-src/index.js                  the one entry point: require('./vendor/netshell-core')
+src/emulator-wiring.js        detection + BIOS folders, RetroArch system_directory and XInput/kiosk
+                              wiring, RetroAchievements
+src/api-keys.js               the family's API keys: one file in the profile, known services only
+src/index.js                  the one entry point: platforms, wiring, library, apiKeys and the rest
 tools/import-platform-data.mjs  regenerates the three data files from upstream source
 tools/verify-core.mjs         shape checks + the append-only slug contract
 tools/selftest.js             exercises the modules against the real data
@@ -64,6 +70,13 @@ Vita3K, Supermodel, Ruffle, Visual Pinball). `wiring.launchTemplate(exePath, cur
 default, and the user's own template once they have changed it — the same rule GridShell's platform
 rows used. DuckStation and RetroArch are left on the plain ROM path: both already open full screen
 from their own config, and RetroArch's template is core-driven.
+
+RetroArch is also wired to **XInput** rather than to the physical pad: `input_joypad_driver =
+"xinput"` in its `retroarch.cfg`, so a RetroArch session plays from the shell's virtual Xbox pad and
+a PS1 or N64 core gets the same ordinary pad an XInput game would. Beside it the wiring writes
+`netshell-retroarch.cfg`, a kiosk fragment the launch points at with `--appendconfig` — no OSD or
+notifications, no menu combo, no pad hotkeys, F2/F4 for save and load — so RetroArch's own config is
+left alone and the fragment is rewritten whenever the wiring runs.
 
 `src/emulator-wiring.js` detects seventeen emulators in the usual install roots and Steam libraries
 (pass `overrides` for anything installed elsewhere): RetroArch, PCSX2, DuckStation, melonDS, MAME
@@ -151,6 +164,22 @@ node tools/selftest.js        # the modules themselves, against the real data
 `verify-core` checks the JSON; `selftest` checks behaviour (folder creation, slug guards, core
 names, argument templates, registry round trip, tampered-table rejection). Run both before
 tagging, and `--check` in each app's CI after a sync.
+
+### The API keys
+
+`src/api-keys.js` is the one store several programs read: `%APPDATA%\netshell\api.json`, with a
+service and its fields per known name (`igdb`, `realdebrid`, `retroachievements`, `github`). Only
+those services and fields survive a read or a write, so a hand-edited file cannot smuggle anything
+else in, and the file is never committed or shipped.
+
+```js
+const keys = core.apiKeys.get({ appDataDir })     // every service, '' for the fields not filled in
+core.apiKeys.set({ igdb: { clientId, clientSecret } }, { appDataDir })
+core.apiKeys.filePath({ appDataDir })             // …/netshell/api.json
+```
+
+Pass the app's own `appDataDir` (Electron's `app.getPath('appData')`) so every program resolves the
+same profile; an app that omits it gets the platform default for `appData`.
 
 ## Regenerating the data
 
