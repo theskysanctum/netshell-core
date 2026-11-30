@@ -755,13 +755,16 @@ function wireInput(emulator, options = {}) {
   const documentsDir = options.documentsDir || defaultDocumentsDirectory()
 
   switch (emulator.id) {
-    // Windows RetroArch arrives on XInput, which only ever sees Xbox pads; SDL reads both kinds.
+    // RetroArch is wired to XInput, which here means NetShell's virtual Xbox pad: one pad for every
+    // controller the launcher knows, Xbox labels in every game, and the real controller left to
+    // NetShell — SDL would open the DualSense itself and paint its own player colour over the lights
+    // chosen for it. Keeping that pad plugged in is main.js's half of the same decision.
     case 'retroarch':
       return replaceFlatSetting(
         path.join(emulator.installDir, 'retroarch.cfg'),
         'input_joypad_driver',
-        'sdl2',
-        ['', 'xinput'],
+        'xinput',
+        ['', 'sdl2'],
       )
 
     // A fresh mame.ini has gamepads switched off, and its Windows provider already reads a DualSense.

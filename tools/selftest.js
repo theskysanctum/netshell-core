@@ -240,21 +240,21 @@ try {
     assert.equal(wiring.wireBios(emulator, { biosRoot, romsRoot }).length, 1)
   })
 
-  check('BIOS wiring: RetroArch leaves the XInput driver for SDL, and keeps a driver that was chosen', () => {
+  check('BIOS wiring: RetroArch is moved to XInput for the virtual pad, and keeps a driver that was chosen', () => {
     const installDir = path.join(temp, 'emu', 'RetroArch-input')
     fs.mkdirSync(installDir, { recursive: true })
     const cfg = path.join(installDir, 'retroarch.cfg')
     const biosRoot = path.join(temp, 'BIOS-input')
     const emulator = { id: 'retroarch', name: 'RetroArch', installDir, exePath: path.join(installDir, 'retroarch.exe') }
 
-    // The driver RetroArch ships with: NetShell's virtual pad is out of the way for it, and it cannot
-    // see a DualSense, so wiring moves it to SDL.
-    fs.writeFileSync(cfg, 'input_joypad_driver = "xinput"\r\n')
+    // SDL opens the controller itself, which paints over the lights NetShell set for it; XInput only
+    // sees NetShell's virtual Xbox pad, so wiring moves it there.
+    fs.writeFileSync(cfg, 'input_joypad_driver = "sdl2"\r\n')
     const first = wiring.wireInput(emulator, {})
     assert.equal(first.length, 1)
     assert.equal(first[0].changed, true)
-    assert.equal(configFile.getFlatValue(cfg, 'input_joypad_driver'), 'sdl2')
-    // Once it is SDL there is nothing left to change.
+    assert.equal(configFile.getFlatValue(cfg, 'input_joypad_driver'), 'xinput')
+    // Once it is XInput there is nothing left to change.
     assert.equal(wiring.wireInput(emulator, {}).length, 0)
 
     // A driver someone picked is theirs: only the shipped one is corrected.
