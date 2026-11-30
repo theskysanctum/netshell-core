@@ -454,6 +454,60 @@ function xeniaConfigFile(emulator, documentsDir) {
   return path.join(documentsDir || defaultDocumentsDirectory(), 'Xenia', 'xenia.config.toml')
 }
 
+// Cemu names a controller by its SDL GUID and keeps the button mapping in the profile, so the profile
+// below is Cemu's own default mapping for an SDL pad (VPADController::set_default_mapping), written
+// with the emulated button ids on the left and the SDL button ids on the right. Sticks and triggers
+// are axes, hence the 38+ ids in the second column.
+const CEMU_SDL_MAPPINGS = [
+  [1, 1], [2, 0], [3, 3], [4, 2], // A B X Y
+  [5, 9], [6, 10], [7, 42], [8, 43], // L R ZL ZR
+  [9, 6], [10, 4], // + and -
+  [11, 11], [12, 12], [13, 13], [14, 14], // d-pad
+  [15, 7], [16, 8], // stick clicks
+  [17, 45], [18, 39], [19, 44], [20, 38], // left stick
+  [21, 47], [22, 41], [23, 46], [24, 40], // right stick
+]
+
+/** A Cemu player-1 profile for the pad whose SDL GUID this is, exactly as Cemu writes one. */
+function cemuControllerProfile(guid, padName) {
+  const name = String(padName || 'Controller 1').replace(/[<>&]/g, '')
+  const entries = CEMU_SDL_MAPPINGS.map(
+    ([mapping, button]) =>
+      `\t\t\t<entry>\n\t\t\t\t<mapping>${mapping}</mapping>\n\t\t\t\t<button>${button}</button>\n\t\t\t</entry>`,
+  ).join('\n')
+
+  return [
+    '<?xml version="1.0" encoding="UTF-8"?>',
+    '<emulated_controller>',
+    '\t<type>Wii U Gamepad</type>',
+    '\t<controller>',
+    '\t\t<api>SDLController</api>',
+    `\t\t<uuid>0_${guid}</uuid>`,
+    `\t\t<display_name>${name}</display_name>`,
+    '\t\t<rumble>0</rumble>',
+    '\t\t<axis>\n\t\t\t<deadzone>0.25</deadzone>\n\t\t\t<range>1</range>\n\t\t</axis>',
+    '\t\t<rotation>\n\t\t\t<deadzone>0.25</deadzone>\n\t\t\t<range>1</range>\n\t\t</rotation>',
+    '\t\t<trigger>\n\t\t\t<deadzone>0.25</deadzone>\n\t\t\t<range>1</range>\n\t\t</trigger>',
+    '\t\t<mappings>',
+    entries,
+    '\t\t</mappings>',
+    '\t</controller>',
+    '</emulated_controller>',
+    '',
+  ].join('\n')
+}
+
+/**
+ * Where Cemu keeps its profiles: a folder literally named "portable" beside the exe for 2.1 and later,
+ * settings.xml beside it for older portable copies, and %APPDATA%\Cemu for an installed one.
+ */
+function cemuConfigDirectory(emulator, appDataDir) {
+  const install = emulator.installDir
+  if (fs.existsSync(path.join(install, 'portable'))) return path.join(install, 'portable')
+  if (fs.existsSync(path.join(install, 'settings.xml'))) return install
+  return path.join(appDataDir || defaultAppDataDirectory(), 'Cemu')
+}
+
 function duckStationSettingsDirectory(emulator, documentsDir) {
   const portable = fs.existsSync(path.join(emulator.installDir, 'portable.txt'))
   return portable ? emulator.installDir : path.join(documentsDir, 'DuckStation')
@@ -581,6 +635,25 @@ function wireBios(emulator, options = {}) {
       return driver === 'xinput' ? [configFile.setFlatValue(file, 'hid', 'sdl')] : []
     }
 
+    case 'cemu': {
+      // Cemu names a controller by its SDL GUID, so its profile can only be written for a pad that is
+      // actually connected: the API over someone else's GUID is a controller Cemu lists and cannot
+      // read. A profile that already names an API Cemu was set to is left alone.
+      const guid = String(options.padGuid || '').trim().toLowerCase()
+      if (!/^[0-9a-f]{32}$/.test(guid)) return []
+      const directory = ensureDirectory(
+        path.join(cemuConfigDirectory(emulator, options.appDataDir), 'controllerProfiles'),
+      )
+      const file = path.join(directory, 'controller0.xml')
+      const existing = configFile.readText(file)
+      if (existing !== null) {
+        const api = (existing.match(/<api>\s*([^<]*?)\s*<\/api>/i) || [])[1] || ''
+        if (!/^xinput$/i.test(api)) return []
+      }
+      fs.writeFileSync(file, cemuControllerProfile(guid, options.padName))
+      return [{ changed: true, file }]
+    }
+
     case 'dolphin':
       // Dolphin needs no BIOS/firmware for normal operation.
       return []
@@ -646,10 +719,10 @@ function applyAchievements({ username, token, emulators = [], documentsDir = def
 }
 
 /** One pass over every emulator: BIOS folders, then (when asked) RetroAchievements. */
-function wireAll({ biosRoot, romsRoot, emulators = [], achievements = null, documentsDir, appDataDir, padName } = {}) {
+function wireAll({ biosRoot, romsRoot, emulators = [], achievements = null, documentsDir, appDataDir, padName, padGuid } = {}) {
   const results = emulators.map((emulator) => {
     try {
-      return { emulatorId: emulator.id, changes: wireBios(emulator, { biosRoot, romsRoot, documentsDir, appDataDir, padName }) }
+      return { emulatorId: emulator.id, changes: wireBios(emulator, { biosRoot, romsRoot, documentsDir, appDataDir, padName, padGuid }) }
     } catch (error) {
       return { emulatorId: emulator.id, error: error.message, changes: [] }
     }

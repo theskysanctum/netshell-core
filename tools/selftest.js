@@ -316,6 +316,43 @@ try {
     assert.ok(/Handler: Keyboard/.test(fs.readFileSync(file, 'utf8')))
   })
 
+  check('Wiring: Cemu gets an SDL controller profile for the pad that is connected', () => {
+    const installDir = path.join(temp, 'emu', 'Cemu')
+    fs.mkdirSync(path.join(installDir, 'portable'), { recursive: true })
+    const emulator = { id: 'cemu', installDir, exePath: path.join(installDir, 'Cemu.exe') }
+    const biosRoot = path.join(temp, 'BIOS-cemu')
+    const file = path.join(installDir, 'portable', 'controllerProfiles', 'controller0.xml')
+
+    // No GUID means no controller Cemu could match, so nothing is written rather than guessed at.
+    assert.deepEqual(wiring.wireBios(emulator, { biosRoot }), [])
+    assert.deepEqual(wiring.wireBios(emulator, { biosRoot, padGuid: 'not-a-guid' }), [])
+    assert.ok(!fs.existsSync(file))
+
+    const guid = '030000004c050000c405000011810000'
+    const changes = wiring.wireBios(
+      emulator,
+      { biosRoot, padGuid: guid, padName: 'DualSense Wireless Controller' },
+    )
+    assert.equal(changes[0].changed, true)
+    const text = fs.readFileSync(file, 'utf8')
+    assert.ok(text.includes('<api>SDLController</api>'))
+    assert.ok(text.includes(`<uuid>0_${guid}</uuid>`))
+    assert.ok(text.includes('<display_name>DualSense Wireless Controller</display_name>'))
+    // Cemu's own default mapping: face buttons, shoulders and the sticks as axes.
+    assert.ok(/<mapping>1<\/mapping>\s*<button>1<\/button>/.test(text))
+    assert.ok(/<mapping>7<\/mapping>\s*<button>42<\/button>/.test(text))
+    assert.ok(/<mapping>17<\/mapping>\s*<button>45<\/button>/.test(text))
+    assert.ok(/<mapping>24<\/mapping>\s*<button>40<\/button>/.test(text))
+
+    // A profile Cemu already holds is not replaced.
+    assert.deepEqual(wiring.wireBios(emulator, { biosRoot, padGuid: guid }), [])
+
+    // The XInput profile is the one that cannot see this pad, so it is the one that is replaced.
+    fs.writeFileSync(file, '<emulated_controller>\n\t<controller>\n\t\t<api>XInput</api>\n\t\t<uuid>0</uuid>\n\t</controller>\n</emulated_controller>\n')
+    assert.equal(wiring.wireBios(emulator, { biosRoot, padGuid: guid })[0].changed, true)
+    assert.ok(fs.readFileSync(file, 'utf8').includes('<api>SDLController</api>'))
+  })
+
   check('BIOS wiring: PCSX2 follows its portable.ini, otherwise Documents', () => {
     const biosRoot = path.join(temp, 'BIOS')
 
