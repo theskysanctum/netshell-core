@@ -411,14 +411,31 @@ function pcsx2InisDirectory(emulator, documentsDir) {
 }
 
 /** Same portable-vs-Documents split for DuckStation, keyed on an empty portable.txt. */
-// RPCS3's player-1 pad exactly as its own UI writes it. Every other key in the profile is filled in
-// by RPCS3 when it loads the file, so only the handler and the first pad of that kind are named.
-const RPCS3_DUALSENSE_PROFILE = [
-  'Player 1 Input:',
-  '  Handler: DualSense',
-  '  Device: "DualSense Pad #1"',
-  '',
-].join('\r\n')
+// RPCS3 has one handler per pad family, and each names its devices "… Pad #N". The profile is built
+// from whichever pad is connected, so an Xbox pad is never handed a DualSense handler.
+// Order matters: \"Xbox Wireless Controller\" carries the same two words as a DualShock's own SDL name,
+// and a DualSense is caught before either of them.
+const RPCS3_PADS = [
+  { match: /dualsense/, handler: 'DualSense', device: 'DualSense Pad #1' },
+  { match: /xbox|xinput/, handler: 'XInput', device: 'XInput Pad #1' },
+  { match: /dualshock|ds4|playstation|wireless controller/, handler: 'DualShock 4', device: 'DS4 Pad #1' },
+]
+
+/**
+ * The player-1 profile for the pad that is connected, exactly as RPCS3's own UI writes it, or null
+ * when there is no pad to name or RPCS3 has no handler for that kind. Every other key in the profile
+ * is filled in by RPCS3 when it loads the file.
+ */
+function rpcs3PadProfile(padName) {
+  const name = String(padName || '').toLowerCase()
+  if (!name) return null
+  const found = RPCS3_PADS.find((entry) => entry.match.test(name))
+  if (!found) return null
+  return {
+    handler: found.handler,
+    text: ['Player 1 Input:', `  Handler: ${found.handler}`, `  Device: "${found.device}"`, ''].join('\r\n'),
+  }
+}
 
 /** A portable RPCS3 keeps its config beside the exe; an installed one keeps it under %APPDATA%. */
 function rpcs3ConfigDirectory(emulator, appDataDir) {
@@ -541,15 +558,18 @@ function wireBios(emulator, options = {}) {
 
     case 'rpcs3': {
       // A fresh RPCS3 leaves player 1 on Null, which is no pad at all. NetShell stands its own virtual
-      // pad down for RPCS3 to read the controller itself, so the profile its own UI writes for a
-      // DualSense is put in place once, and a profile that already names a handler is left alone.
+      // pad down for RPCS3 to read the controller itself, so the handler for the pad that is connected
+      // is put in place once, and a profile that already names one is left alone. Without a pad — or
+      // with one RPCS3 has no handler for — nothing is written rather than guessed at.
+      const profile = rpcs3PadProfile(options.padName)
+      if (!profile) return []
       const directory = ensureDirectory(
         path.join(rpcs3ConfigDirectory(emulator, options.appDataDir), 'input_configs', 'global'),
       )
       const file = path.join(directory, 'Default.yml')
       const existing = configFile.readText(file)
       if (existing !== null && /^\s*Handler\s*:/m.test(existing)) return []
-      fs.writeFileSync(file, RPCS3_DUALSENSE_PROFILE)
+      fs.writeFileSync(file, profile.text)
       return [{ changed: true, file }]
     }
 
@@ -626,10 +646,10 @@ function applyAchievements({ username, token, emulators = [], documentsDir = def
 }
 
 /** One pass over every emulator: BIOS folders, then (when asked) RetroAchievements. */
-function wireAll({ biosRoot, romsRoot, emulators = [], achievements = null, documentsDir, appDataDir } = {}) {
+function wireAll({ biosRoot, romsRoot, emulators = [], achievements = null, documentsDir, appDataDir, padName } = {}) {
   const results = emulators.map((emulator) => {
     try {
-      return { emulatorId: emulator.id, changes: wireBios(emulator, { biosRoot, romsRoot, documentsDir }) }
+      return { emulatorId: emulator.id, changes: wireBios(emulator, { biosRoot, romsRoot, documentsDir, appDataDir, padName }) }
     } catch (error) {
       return { emulatorId: emulator.id, error: error.message, changes: [] }
     }

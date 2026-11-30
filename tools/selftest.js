@@ -277,22 +277,43 @@ try {
     assert.deepEqual(wiring.wireBios(emulator, { biosRoot }), [])
   })
 
-  check('Wiring: RPCS3 gets the DualSense profile its UI writes, and keeps one already set', () => {
+  check('Wiring: RPCS3 names the handler of the connected pad, and writes nothing without one', () => {
     const installDir = path.join(temp, 'emu', 'RPCS3')
     fs.mkdirSync(path.join(installDir, 'config'), { recursive: true })
     const emulator = { id: 'rpcs3', installDir, exePath: path.join(installDir, 'rpcs3.exe') }
     const biosRoot = path.join(temp, 'BIOS-rpcs3')
     const file = path.join(installDir, 'config', 'input_configs', 'global', 'Default.yml')
 
-    assert.equal(wiring.wireBios(emulator, { biosRoot })[0].changed, true)
-    const text = fs.readFileSync(file, 'utf8')
+    // No pad seen, or one RPCS3 has no handler for: nothing is written rather than guessed at.
+    assert.deepEqual(wiring.wireBios(emulator, { biosRoot }), [])
+    assert.deepEqual(wiring.wireBios(emulator, { biosRoot, padName: 'Nintendo Switch Pro Controller' }), [])
+    assert.ok(!fs.existsSync(file))
+
+    // An Xbox pad gets the XInput handler, never the DualSense one.
+    assert.equal(wiring.wireBios(emulator, { biosRoot, padName: 'Xbox Wireless Controller' })[0].changed, true)
+    let text = fs.readFileSync(file, 'utf8')
+    assert.ok(/Handler: XInput/.test(text))
+    assert.ok(/Device: "XInput Pad #1"/.test(text))
+    assert.ok(!/DualSense/.test(text))
+    assert.deepEqual(wiring.wireBios(emulator, { biosRoot, padName: 'Xbox Wireless Controller' }), [])
+
+    // Each Sony pad is named for itself, the DualSense before the DualShock 4 it also resembles.
+    fs.rmSync(file, { force: true })
+    wiring.wireBios(emulator, { biosRoot, padName: 'DualSense Wireless Controller' })
+    text = fs.readFileSync(file, 'utf8')
     assert.ok(/Handler: DualSense/.test(text))
     assert.ok(/Device: "DualSense Pad #1"/.test(text))
-    assert.deepEqual(wiring.wireBios(emulator, { biosRoot }), [])
 
-    fs.writeFileSync(file, 'Player 1 Input:\r\n  Handler: XInput\r\n')
-    assert.deepEqual(wiring.wireBios(emulator, { biosRoot }), [])
-    assert.ok(/Handler: XInput/.test(fs.readFileSync(file, 'utf8')))
+    fs.rmSync(file, { force: true })
+    wiring.wireBios(emulator, { biosRoot, padName: 'Sony Computer Entertainment Wireless Controller' })
+    text = fs.readFileSync(file, 'utf8')
+    assert.ok(/Handler: DualShock 4/.test(text))
+    assert.ok(/Device: "DS4 Pad #1"/.test(text))
+
+    // A profile that already names a handler is someone's choice.
+    fs.writeFileSync(file, 'Player 1 Input:\r\n  Handler: Keyboard\r\n')
+    assert.deepEqual(wiring.wireBios(emulator, { biosRoot, padName: 'DualSense Wireless Controller' }), [])
+    assert.ok(/Handler: Keyboard/.test(fs.readFileSync(file, 'utf8')))
   })
 
   check('BIOS wiring: PCSX2 follows its portable.ini, otherwise Documents', () => {
