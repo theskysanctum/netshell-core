@@ -267,7 +267,9 @@ function launchFile({ slug, romPath, registry = null, found } = {}) {
   const child = spawn(emulatorPath, args, { detached: true, stdio: 'ignore' })
   child.unref()
 
-  return { platform: platform.name, emulator: launcherName(launcher), args }
+  // The pid goes back with the rest: the frontend steps out of the way while the emulator runs, and
+  // that process ending is what tells it the session is over.
+  return { platform: platform.name, emulator: launcherName(launcher), args, pid: child.pid }
 }
 
 module.exports = {
