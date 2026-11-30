@@ -7,6 +7,12 @@
 // Every step is idempotent and per-emulator: a missing or locked config for one emulator does not
 // stop the others, and running the same pass twice changes no file the second time.
 //
+// The input side is wired the same way: a pad driver that cannot see a DualSense is what a fresh
+// emulator ships with, and NetShell stands its own virtual pad down for an emulator to read the
+// controller itself, so RetroArch, RPCS3, Xenia and MAME are moved to a driver that reads one.
+// Cemu is not: its controller lives in a per-slot profile that names the pad by its SDL GUID, which
+// cannot be written without the pad in hand — its API is chosen in Cemu's own settings.
+//
 // What is deliberately NOT wired (the same judgement the predecessor code recorded, not guesses):
 //   Dolphin, Xenia   need no BIOS/firmware at all
 //   Cemu, Azahar, Vita3K, RPCS3, Supermodel, xemu   no single settable directory, or the exact
@@ -405,6 +411,32 @@ function pcsx2InisDirectory(emulator, documentsDir) {
 }
 
 /** Same portable-vs-Documents split for DuckStation, keyed on an empty portable.txt. */
+// RPCS3's player-1 pad exactly as its own UI writes it. Every other key in the profile is filled in
+// by RPCS3 when it loads the file, so only the handler and the first pad of that kind are named.
+const RPCS3_DUALSENSE_PROFILE = [
+  'Player 1 Input:',
+  '  Handler: DualSense',
+  '  Device: "DualSense Pad #1"',
+  '',
+].join('\r\n')
+
+/** A portable RPCS3 keeps its config beside the exe; an installed one keeps it under %APPDATA%. */
+function rpcs3ConfigDirectory(emulator, appDataDir) {
+  const beside = path.join(emulator.installDir, 'config')
+  if (fs.existsSync(path.join(emulator.installDir, 'portable.ini')) || fs.existsSync(beside)) return beside
+  return path.join(appDataDir || defaultAppDataDirectory(), 'rpcs3', 'config')
+}
+
+/** Canary is portable on Windows; the master build keeps its config in Documents unless told otherwise. */
+function xeniaConfigFile(emulator, documentsDir) {
+  const exe = path.win32.basename(String(emulator.exePath || '')).toLowerCase()
+  const canary = path.join(emulator.installDir, 'xenia-canary.config.toml')
+  if (exe.includes('canary') || fs.existsSync(canary)) return canary
+  const local = path.join(emulator.installDir, 'xenia.config.toml')
+  if (fs.existsSync(path.join(emulator.installDir, 'portable.txt')) || fs.existsSync(local)) return local
+  return path.join(documentsDir || defaultDocumentsDirectory(), 'Xenia', 'xenia.config.toml')
+}
+
 function duckStationSettingsDirectory(emulator, documentsDir) {
   const portable = fs.existsSync(path.join(emulator.installDir, 'portable.txt'))
   return portable ? emulator.installDir : path.join(documentsDir, 'DuckStation')
@@ -498,7 +530,35 @@ function wireBios(emulator, options = {}) {
         if (!paths.some((entry) => entry.toLowerCase() === required.toLowerCase())) paths.push(required)
       }
 
-      return [configFile.setRawLineValue(iniPath, 'rompath', paths.join(';'))]
+      const changes = [configFile.setRawLineValue(iniPath, 'rompath', paths.join(';'))]
+      // A fresh mame.ini has gamepads switched off, and the provider it then uses on Windows reads a
+      // DualSense through DirectInput, so the switch is the only thing standing in the way.
+      if (String(configFile.getRawLineValue(iniPath, 'joystick') || '').trim() !== '1') {
+        changes.push(configFile.setRawLineValue(iniPath, 'joystick', '1'))
+      }
+      return changes
+    }
+
+    case 'rpcs3': {
+      // A fresh RPCS3 leaves player 1 on Null, which is no pad at all. NetShell stands its own virtual
+      // pad down for RPCS3 to read the controller itself, so the profile its own UI writes for a
+      // DualSense is put in place once, and a profile that already names a handler is left alone.
+      const directory = ensureDirectory(
+        path.join(rpcs3ConfigDirectory(emulator, options.appDataDir), 'input_configs', 'global'),
+      )
+      const file = path.join(directory, 'Default.yml')
+      const existing = configFile.readText(file)
+      if (existing !== null && /^\s*Handler\s*:/m.test(existing)) return []
+      fs.writeFileSync(file, RPCS3_DUALSENSE_PROFILE)
+      return [{ changed: true, file }]
+    }
+
+    case 'xenia': {
+      // Xenia's shipped "any" already builds SDL, which reads a DualSense. An explicit XInput choice is
+      // the one that cannot see it, so that is the only value moved; anything else is left as it is.
+      const file = xeniaConfigFile(emulator, documentsDir)
+      const driver = String(configFile.getFlatValue(file, 'hid') || '').toLowerCase()
+      return driver === 'xinput' ? [configFile.setFlatValue(file, 'hid', 'sdl')] : []
     }
 
     case 'dolphin':

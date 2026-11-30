@@ -244,6 +244,57 @@ try {
     assert.equal(configFile.getFlatValue(cfg, 'input_joypad_driver'), 'dinput')
   })
 
+  check('Wiring: MAME turns gamepads on once and leaves the provider alone', () => {
+    const installDir = path.join(temp, 'emu', 'MAME-input')
+    fs.mkdirSync(installDir, { recursive: true })
+    const ini = path.join(installDir, 'mame.ini')
+    fs.writeFileSync(ini, 'joystick                  0\r\n#\r\n# OSD INPUT OPTIONS\r\n#\r\njoystickprovider          auto\r\n')
+    const emulator = { id: 'mame', installDir, exePath: path.join(installDir, 'mame.exe') }
+    const biosRoot = path.join(temp, 'BIOS-mame')
+    const romsRoot = path.join(temp, 'ROMS-mame')
+
+    assert.equal(wiring.wireBios(emulator, { biosRoot, romsRoot }).length, 2)
+    assert.equal(configFile.getRawLineValue(ini, 'joystick'), '1')
+    // winhybrid still reads a DualSense through its DirectInput half: only the switch was missing.
+    assert.equal(configFile.getRawLineValue(ini, 'joystickprovider'), 'auto')
+    assert.equal(wiring.wireBios(emulator, { biosRoot, romsRoot }).length, 1)
+  })
+
+  check('Wiring: Xenia is moved off an explicit XInput driver, and "any" is left alone', () => {
+    const installDir = path.join(temp, 'emu', 'Xenia')
+    fs.mkdirSync(installDir, { recursive: true })
+    const cfg = path.join(installDir, 'xenia-canary.config.toml')
+    const emulator = { id: 'xenia', installDir, exePath: path.join(installDir, 'xenia_canary.exe') }
+    const biosRoot = path.join(temp, 'BIOS-xenia')
+
+    fs.writeFileSync(cfg, '[HID]\r\nhid = "xinput"\r\nkeyboard_mode = 0\r\n')
+    assert.equal(wiring.wireBios(emulator, { biosRoot })[0].changed, true)
+    assert.equal(configFile.getFlatValue(cfg, 'hid'), 'sdl')
+    assert.equal(wiring.wireBios(emulator, { biosRoot }).length, 0)
+
+    // "any" already builds SDL and skips XInput, so it is not the setting that needs correcting.
+    fs.writeFileSync(cfg, '[HID]\r\nhid = "any"\r\n')
+    assert.deepEqual(wiring.wireBios(emulator, { biosRoot }), [])
+  })
+
+  check('Wiring: RPCS3 gets the DualSense profile its UI writes, and keeps one already set', () => {
+    const installDir = path.join(temp, 'emu', 'RPCS3')
+    fs.mkdirSync(path.join(installDir, 'config'), { recursive: true })
+    const emulator = { id: 'rpcs3', installDir, exePath: path.join(installDir, 'rpcs3.exe') }
+    const biosRoot = path.join(temp, 'BIOS-rpcs3')
+    const file = path.join(installDir, 'config', 'input_configs', 'global', 'Default.yml')
+
+    assert.equal(wiring.wireBios(emulator, { biosRoot })[0].changed, true)
+    const text = fs.readFileSync(file, 'utf8')
+    assert.ok(/Handler: DualSense/.test(text))
+    assert.ok(/Device: "DualSense Pad #1"/.test(text))
+    assert.deepEqual(wiring.wireBios(emulator, { biosRoot }), [])
+
+    fs.writeFileSync(file, 'Player 1 Input:\r\n  Handler: XInput\r\n')
+    assert.deepEqual(wiring.wireBios(emulator, { biosRoot }), [])
+    assert.ok(/Handler: XInput/.test(fs.readFileSync(file, 'utf8')))
+  })
+
   check('BIOS wiring: PCSX2 follows its portable.ini, otherwise Documents', () => {
     const biosRoot = path.join(temp, 'BIOS')
 

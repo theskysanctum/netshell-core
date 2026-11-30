@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "coreVersion": "1.5.3",
+  "coreVersion": "1.5.4",
   "source": {
     "repo": "theskysanctum/gridshell",
     "ref": "master",
