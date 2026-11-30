@@ -127,7 +127,12 @@ function launcherFor(slug, { registry = null, found } = {}) {
   if (registry !== null && typeof registry.for === 'function') {
     const recorded = registry.for(slug)
     if (recorded !== null && typeof recorded.emulatorPath === 'string' && recorded.emulatorPath.length > 0) {
-      return { config: recorded, source: 'registry' }
+      // The exe is the user's choice; the launch flags are the emulator's own, unless that template
+      // was written by hand (see wiring.launchTemplate).
+      return {
+        config: { ...recorded, argumentTemplate: wiring.launchTemplate(recorded.emulatorPath, recorded.argumentTemplate) ?? recorded.argumentTemplate },
+        source: 'registry',
+      }
     }
   }
 

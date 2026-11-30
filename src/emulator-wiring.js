@@ -19,6 +19,57 @@ const path = require('node:path')
 
 const configFile = require('./config-file')
 const platforms = require('./platforms')
+const { DEFAULT_ARGUMENT_TEMPLATE } = require('./emulator-config')
+
+/**
+ * The launch configuration each recognized emulator gets: a flag that starts it full screen, or
+ * straight into the game, instead of leaving the TV looking at a window or a menu.
+ *
+ * This is the table GridShell kept on each platform row, brought over unchanged, including the
+ * ones deliberately left out: DuckStation and RetroArch already open full screen from their own
+ * config (and RetroArch's template is core-driven), and Mini vMac has no command-line fullscreen
+ * flag at all - inventing one that does not exist is worse than leaving it alone.
+ *
+ * Matched by substring because release builds vary ("PPSSPPWindows64.exe", "Cemu_1.2.3.exe");
+ * first match wins. This is the one place a template lives: every row in EMULATORS takes its own
+ * from here, and anything else installed still launches with just the ROM path.
+ */
+const KNOWN_LAUNCH_TEMPLATES = [
+  { exeContains: 'dolphin', argumentTemplate: '-b -e "{rom}" -C Dolphin.Display.Fullscreen=True' },
+  { exeContains: 'pcsx2', argumentTemplate: '-fullscreen "{rom}"' },
+  { exeContains: 'rpcs3', argumentTemplate: '--no-gui --fullscreen "{rom}"' },
+  { exeContains: 'shadps4', argumentTemplate: '--fullscreen true "{rom}"' },
+  { exeContains: 'cemu', argumentTemplate: '-f -g "{rom}"' },
+  { exeContains: 'vita3k', argumentTemplate: '--fullscreen "{rom}"' },
+  { exeContains: 'xemu', argumentTemplate: '-full-screen -dvd_path "{rom}"' },
+  { exeContains: 'xenia', argumentTemplate: '--fullscreen=true "{rom}"' },
+  { exeContains: 'ruffle', argumentTemplate: '--fullscreen --scale=show-all --force-scale "{rom}"' },
+  { exeContains: 'azahar', argumentTemplate: '-f "{rom}"' },
+  { exeContains: 'melonds', argumentTemplate: '-f "{rom}"' },
+  { exeContains: 'ppsspp', argumentTemplate: '--fullscreen "{rom}"' },
+  { exeContains: 'mame', argumentTemplate: '-nowindow "{rom}"' },
+  { exeContains: 'supermodel', argumentTemplate: '"{rom}" -fullscreen' },
+  { exeContains: 'vpinballx', argumentTemplate: '-Play "{rom}"' },
+]
+
+/**
+ * The template to launch this exe with, given the one already configured.
+ *
+ * A template that has been set to anything but the untouched default is the user's own and is
+ * returned unchanged - same rule GridShell's platform rows used, so choosing an emulator never
+ * silently rewrites a launch line someone wrote on purpose.
+ */
+function launchTemplate(exePath, current = null) {
+  if (typeof current === 'string' && current.length > 0 && current !== DEFAULT_ARGUMENT_TEMPLATE) return current
+
+  const name = path.basename(String(exePath || '')).toLowerCase()
+  if (name.length > 0) {
+    const known = KNOWN_LAUNCH_TEMPLATES.find((entry) => name.includes(entry.exeContains))
+    if (known !== undefined) return known.argumentTemplate
+  }
+
+  return typeof current === 'string' && current.length > 0 ? current : null
+}
 
 const EMULATORS = [
   {
@@ -68,6 +119,96 @@ const EMULATORS = [
     dirNames: ['Dolphin-x64', 'Dolphin'],
     bios: false,
     achievements: true,
+  },
+  {
+    id: 'rpcs3',
+    name: 'RPCS3',
+    exeNames: ['rpcs3.exe'],
+    dirNames: ['RPCS3', 'rpcs3'],
+    bios: false,
+    achievements: false,
+  },
+  {
+    id: 'shadps4',
+    name: 'shadPS4',
+    exeNames: ['shadPS4.exe', 'shadps4.exe'],
+    dirNames: ['shadPS4', 'shadps4'],
+    bios: false,
+    achievements: false,
+  },
+  {
+    id: 'cemu',
+    name: 'Cemu',
+    exeNames: ['Cemu.exe', 'cemu.exe'],
+    dirNames: ['Cemu', 'cemu'],
+    bios: false,
+    achievements: false,
+  },
+  {
+    id: 'vita3k',
+    name: 'Vita3K',
+    exeNames: ['Vita3K.exe', 'vita3k.exe'],
+    dirNames: ['Vita3K', 'vita3k'],
+    bios: false,
+    achievements: false,
+  },
+  {
+    id: 'xemu',
+    name: 'xemu',
+    exeNames: ['xemu.exe'],
+    dirNames: ['xemu', 'Xemu'],
+    bios: false,
+    achievements: false,
+  },
+  {
+    id: 'xenia',
+    name: 'Xenia',
+    exeNames: ['xenia.exe', 'xenia_canary.exe'],
+    dirNames: ['xenia', 'Xenia', 'xenia-canary'],
+    bios: false,
+    achievements: false,
+  },
+  {
+    id: 'ruffle',
+    name: 'Ruffle',
+    exeNames: ['ruffle.exe'],
+    dirNames: ['ruffle', 'Ruffle'],
+    bios: false,
+    achievements: false,
+  },
+  {
+    id: 'azahar',
+    name: 'Azahar',
+    exeNames: ['azahar.exe'],
+    dirNames: ['azahar', 'Azahar'],
+    bios: false,
+    achievements: false,
+  },
+  {
+    id: 'ppsspp',
+    name: 'PPSSPP',
+    exeNames: ['PPSSPPWindows64.exe', 'PPSSPPWindows.exe', 'ppsspp.exe'],
+    dirNames: ['PPSSPP', 'ppsspp'],
+    bios: false,
+    achievements: false,
+  },
+  {
+    id: 'supermodel',
+    name: 'Supermodel',
+    exeNames: ['Supermodel.exe', 'supermodel.exe'],
+    dirNames: ['Supermodel', 'supermodel'],
+    bios: false,
+    achievements: false,
+  },
+  {
+    id: 'vpinballx',
+    name: 'Visual Pinball',
+    // vpinball publishes two Windows builds, plain and GL, and both carry the architecture in the
+    // executable name: VPinballX64.exe and VPinballX_GL64.exe.
+    exeNames: ['VPinballX64.exe', 'VPinballX_GL64.exe', 'VPinballX.exe', 'VPinballX_GL.exe'],
+    dirNames: ['Visual Pinball', 'VPinballX', 'vpinball'],
+    bios: false,
+    achievements: false,
   },
 ]
 
@@ -148,6 +289,59 @@ function searchRoots({ env = process.env, extraRoots = [] } = {}) {
  * for each emulator's known directory and executable names. Anything installed somewhere else is
  * meant to be picked by hand in the app, not guessed here.
  */
+const subdirectoryCache = new Map()
+
+/** One root's immediate subfolders, read once and shared: the scan asks every emulator for them. */
+function subdirectories(root) {
+  const key = path.resolve(root).toLowerCase()
+  if (subdirectoryCache.has(key)) return subdirectoryCache.get(key)
+
+  let names = []
+  try {
+    names = fs
+      .readdirSync(root, { withFileTypes: true })
+      .filter((entry) => entry.isDirectory())
+      .map((entry) => entry.name)
+  } catch {
+    names = []
+  }
+
+  subdirectoryCache.set(key, names)
+  return names
+}
+
+/**
+ * Every folder an exe might sit in, under one root: the root itself (releases that extract flat -
+ * xemu, PPSSPP, RPCS3, Ruffle, shadPS4), a known folder name, then any folder one level down.
+ *
+ * One level down is not a guess: Cemu unpacks into `Cemu_2.6`, Azahar into
+ * `azahar-windows-msvc-2127.1`, Supermodel into `supermodel-0.4-...`, and the versions in those
+ * names change with every release, so an exact folder list would go stale.
+ */
+function executablePlaces(root, definition) {
+  const places = [root]
+  const seen = new Set([path.resolve(root).toLowerCase()])
+  const push = (dir) => {
+    const key = path.resolve(dir).toLowerCase()
+    if (seen.has(key)) return
+    seen.add(key)
+    places.push(dir)
+  }
+
+  for (const dirName of definition.dirNames) push(path.join(root, dirName))
+
+  // A named folder usually holds the unpacked release one level further down: `Cemu/Cemu_2.6`,
+  // `azahar/azahar-windows-msvc-2127.1`, `Supermodel/supermodel-0.4-...`. Only the folders each
+  // emulator already knows are read further, not every folder in Program Files: 17 emulators times
+  // every application installed there is a scan this does not need to pay for.
+  for (const dirName of definition.dirNames) {
+    const dir = path.join(root, dirName)
+    for (const name of subdirectories(dir)) push(path.join(dir, name))
+  }
+
+  return places
+}
+
 function detectEmulators({ overrides = {}, extraRoots = [], env = process.env } = {}) {
   const roots = searchRoots({ env, extraRoots })
 
@@ -158,9 +352,9 @@ function detectEmulators({ overrides = {}, extraRoots = [], env = process.env } 
     }
 
     for (const root of roots) {
-      for (const dirName of definition.dirNames) {
+      for (const place of executablePlaces(root, definition)) {
         for (const exeName of definition.exeNames) {
-          const candidate = path.join(root, dirName, exeName)
+          const candidate = path.join(place, exeName)
           if (fs.existsSync(candidate)) return describe(definition, candidate)
         }
       }
@@ -178,6 +372,8 @@ function describe(definition, exePath) {
     installDir: path.dirname(exePath),
     bios: definition.bios,
     achievements: definition.achievements,
+    // What to launch it with: the emulator's own entry, or the known table by exe name.
+    argumentTemplate: definition.argumentTemplate || launchTemplate(exePath),
   }
 }
 
@@ -396,6 +592,8 @@ function romFolders(romsRoot) {
 
 module.exports = {
   EMULATORS,
+  KNOWN_LAUNCH_TEMPLATES,
+  launchTemplate,
   detectEmulators,
   capabilityFor,
   wireBios,

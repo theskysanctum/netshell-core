@@ -55,8 +55,19 @@ scanners, then the aria2/Real-Debrid clients.
 
 ### Which emulators the wiring knows about
 
-`src/emulator-wiring.js` detects RetroArch, PCSX2, DuckStation, melonDS, MAME and Dolphin in
-the usual install roots and Steam libraries (pass `overrides` for anything installed elsewhere).
+`src/emulator-wiring.js` also carries the launch configuration each recognized emulator gets, so a
+standalone starts on the TV instead of in a window: `-fullscreen "{rom}"` for PCSX2, `-b -e "{rom}"
+-C Dolphin.Display.Fullscreen=True` for Dolphin, `-nowindow "{rom}"` for MAME, `-f "{rom}"` for
+melonDS, and the same for the rest of the detected set (PPSSPP, RPCS3, Cemu, xemu, Xenia, shadPS4, Azahar,
+Vita3K, Supermodel, Ruffle, Visual Pinball). `wiring.launchTemplate(exePath, current)` returns the known template while the configured one is still the untouched
+default, and the user's own template once they have changed it — the same rule GridShell's platform
+rows used. DuckStation and RetroArch are left on the plain ROM path: both already open full screen
+from their own config, and RetroArch's template is core-driven.
+
+`src/emulator-wiring.js` detects seventeen emulators in the usual install roots and Steam libraries
+(pass `overrides` for anything installed elsewhere): RetroArch, PCSX2, DuckStation, melonDS, MAME
+and Dolphin, plus RPCS3, shadPS4, Cemu, Vita3K, xemu, Xenia, Ruffle, Azahar, PPSSPP, Supermodel and
+Visual Pinball.
 BIOS wiring covers RetroArch (`system_directory`), PCSX2 (`[Folders] Bios`), DuckStation
 (`[BIOS] SearchDirectory`), melonDS (`DS.BIOS9Path`/`BIOS7Path`/`FirmwarePath`) and MAME
 (`rompath`). RetroAchievements covers RetroArch, Dolphin and PCSX2, with PCSX2's token going into
