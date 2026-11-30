@@ -13,7 +13,7 @@ const os = require('node:os')
 const path = require('node:path')
 
 const core = require('../src')
-const { platforms, retroArchCores, emulatorConfig, EmulatorRegistry, configFile, wiring, library } = core
+const { platforms, retroArchCores, emulatorConfig, EmulatorRegistry, configFile, wiring, library, apiKeys } = core
 
 const root = path.join(__dirname, '..')
 const version = fs.readFileSync(path.join(root, 'VERSION'), 'utf8').trim()
@@ -261,6 +261,32 @@ try {
     fs.writeFileSync(cfg, 'input_joypad_driver = "dinput"\r\n')
     assert.equal(wiring.wireInput(emulator, {}).length, 0)
     assert.equal(configFile.getFlatValue(cfg, 'input_joypad_driver'), 'dinput')
+  })
+
+  check('API keys: one store per profile, shared and trimmed, unknown fields dropped', () => {
+    const appDataDir = path.join(temp, 'appdata-keys')
+    assert.equal(apiKeys.filePath({ appDataDir }), path.join(appDataDir, 'netshell', 'api.json'))
+
+    const written = apiKeys.set(
+      {
+        retroachievements: { username: '  someone  ', key: ' abc123 ' },
+        github: { token: ' ghp_x ' },
+        evil: { token: 'nope' },
+      },
+      { appDataDir },
+    )
+    assert.equal(written.ok, true)
+
+    // A second program reading the same profile sees what the first saved: there is one file.
+    const read = apiKeys.get({ appDataDir })
+    assert.equal(read.retroachievements.username, 'someone')
+    assert.equal(read.retroachievements.key, 'abc123')
+    assert.equal(read.github.token, 'ghp_x')
+    assert.equal(read.evil, undefined)
+    assert.equal(read.igdb.clientId, '')
+
+    // Nothing saved yet is every field empty, not a throw.
+    assert.equal(apiKeys.get({ appDataDir: path.join(temp, 'appdata-none') }).igdb.clientSecret, '')
   })
 
   check('Wiring: MAME turns gamepads on once and leaves the provider alone', () => {

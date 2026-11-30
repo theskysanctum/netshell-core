@@ -32,6 +32,7 @@ const configFile = require('./config-file')
 const wiring = require('./emulator-wiring')
 const library = require('./library')
 const metadata = require('./metadata')
+const apiKeys = require('./api-keys')
 
 module.exports = {
   platforms,
@@ -42,4 +43,5 @@ module.exports = {
   wiring,
   library,
   metadata,
+  apiKeys,
 }
