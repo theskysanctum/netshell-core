@@ -368,6 +368,17 @@ try {
     })
     // Nothing published, or a file that is not a feed: no pad rather than a guess.
     assert.deepEqual(wiring.connectedPad(path.join(temp, 'appdata-empty')), { name: '', guid: '' })
+
+    // A pass that names the pad but not its GUID still gets Cemu its profile from the feed.
+    const cemuDir = path.join(temp, 'emu', 'Cemu-feed')
+    fs.mkdirSync(cemuDir, { recursive: true })
+    const cemu = { id: 'cemu', installDir: cemuDir, exePath: path.join(cemuDir, 'Cemu.exe') }
+    wiring.wireInput(cemu, { appDataDir, padName: 'DualSense Wireless Controller' })
+    assert.ok(
+      fs
+        .readFileSync(path.join(appDataDir, 'Cemu', 'controllerProfiles', 'controller0.xml'), 'utf8')
+        .includes('0_050057564c050000e60c000000006800'),
+    )
   })
 
   check('BIOS wiring: PCSX2 follows its portable.ini, otherwise Documents', () => {

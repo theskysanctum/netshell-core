@@ -647,10 +647,13 @@ function writeOnce(file, text, keeps) {
  * somebody already chose.
  */
 function wireInput(emulator, options = {}) {
-  const pad =
-    options.padName || options.padGuid
-      ? { name: String(options.padName || ''), guid: String(options.padGuid || '').toLowerCase() }
-      : connectedPad(options.appDataDir)
+  // What a caller hands over wins, and the feed fills in whatever it did not: a pass that names the pad
+  // without its GUID still gets the GUID, rather than leaving Cemu without a controller.
+  const feed = connectedPad(options.appDataDir)
+  const pad = {
+    name: String(options.padName || feed.name),
+    guid: String(options.padGuid || feed.guid).toLowerCase(),
+  }
   const documentsDir = options.documentsDir || defaultDocumentsDirectory()
 
   switch (emulator.id) {
