@@ -230,6 +230,12 @@ try {
     assert.ok(kiosk.includes('input_enable_hotkey_btn = "nul"'))
     assert.ok(kiosk.includes('input_exit_emulator_btn = "nul"'))
     assert.ok(kiosk.includes('quit_press_twice = "false"'))
+    // Saving and loading are the panel's rows: it sends these keys itself, and no pad button is bound
+    // to either, so a resting thumb cannot overwrite a save.
+    assert.ok(kiosk.includes('input_save_state = "f2"'))
+    assert.ok(kiosk.includes('input_save_state_btn = "nul"'))
+    assert.ok(kiosk.includes('input_load_state = "f4"'))
+    assert.ok(kiosk.includes('input_load_state_btn = "nul"'))
     // Written once per pass, byte for byte, so it cannot drift from the settings it was written for.
     assert.equal(wiring.wireBios(emulator, { biosRoot, romsRoot }).length, 1)
   })
