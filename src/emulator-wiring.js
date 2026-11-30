@@ -26,9 +26,10 @@ const { DEFAULT_ARGUMENT_TEMPLATE } = require('./emulator-config')
  * straight into the game, instead of leaving the TV looking at a window or a menu.
  *
  * This is the table GridShell kept on each platform row, brought over unchanged, including the
- * ones deliberately left out: DuckStation and RetroArch already open full screen from their own
- * config (and RetroArch's template is core-driven), and Mini vMac has no command-line fullscreen
- * flag at all - inventing one that does not exist is worse than leaving it alone.
+ * ones deliberately left out: DuckStation already opens full screen from its own config, RetroArch
+ * is forced full screen by library.buildCommand because its launch line is per-core and cannot be a
+ * fixed template here, and Mini vMac has no command-line fullscreen flag at all - inventing one
+ * that does not exist is worse than leaving it alone.
  *
  * Matched by substring because release builds vary ("PPSSPPWindows64.exe", "Cemu_1.2.3.exe");
  * first match wins. This is the one place a template lives: every row in EMULATORS takes its own

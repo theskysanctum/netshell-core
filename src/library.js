@@ -113,7 +113,7 @@ function retroArchLaunch(slug, found) {
 
   return {
     emulatorPath: retroArch.exePath,
-    argumentTemplate: `-L "${path.join(retroArch.installDir, 'cores', coreFile)}" "{rom}"`,
+    argumentTemplate: `-f -L "${path.join(retroArch.installDir, 'cores', coreFile)}" "{rom}"`,
   }
 }
 
@@ -152,16 +152,27 @@ function launcherName(launcher) {
   return known ? known.name : path.basename(launcher.config.emulatorPath, path.extname(launcher.config.emulatorPath))
 }
 
+// RetroArch's window is whatever its own config last left it as, and a template written by hand may
+// not ask for fullscreen at all. A ROM is something to sit back and watch, so the flag is added to
+// its launch line wherever the launcher came from - the core map, the registry, or a manual pick.
+const FULLSCREEN_FLAGS = new Set(['-f', '--fullscreen', '--full-screen'])
+
+function isRetroArch(emulatorPath) {
+  return path.basename(String(emulatorPath || '')).toLowerCase() === 'retroarch.exe'
+}
+
 /** The executable and argv that start one ROM, without starting it. */
 function buildCommand(launcher, romPath) {
   const config = launcher && launcher.config ? launcher.config : launcher
   const { emulatorPath, argumentTemplate } = emulatorConfig.normalizeConfig(config ?? {})
   if (emulatorPath === null) throw new Error('That launcher has no emulator path.')
 
-  return {
-    emulatorPath,
-    args: splitArguments(emulatorConfig.formatArguments({ emulatorPath, argumentTemplate }, romPath)),
+  const args = splitArguments(emulatorConfig.formatArguments({ emulatorPath, argumentTemplate }, romPath))
+  if (isRetroArch(emulatorPath) && !args.some((arg) => FULLSCREEN_FLAGS.has(arg.toLowerCase()))) {
+    args.unshift('-f')
   }
+
+  return { emulatorPath, args }
 }
 
 /** One entry per platform folder that actually holds something playable. */
@@ -219,15 +230,26 @@ function scan({ romsRoot, registry = null, found, maxDepth, maxGames } = {}) {
  * emulator, or an emulator that has been uninstalled since.
  */
 function launch({ romsRoot, slug, romPath, registry = null, found } = {}) {
-  const platform = platforms.find(slug)
-  if (platform === null) throw new Error(`"${slug}" is not in the platform table.`)
-
   if (typeof romPath !== 'string' || romPath.length === 0) throw new Error('launch needs a ROM path.')
   const root = path.resolve(String(romsRoot || ''))
   const resolved = path.resolve(romPath)
   if (!resolved.startsWith(`${root}${path.sep}`)) {
     throw new Error(`${path.basename(resolved)} is not in ${root}.`)
   }
+
+  return launchFile({ slug, romPath: resolved, registry, found })
+}
+
+/**
+ * Starts a ROM file the caller picked itself, so there is no root to hold it to: a game added by
+ * hand may sit anywhere, unlike one the grid found in a platform folder.
+ */
+function launchFile({ slug, romPath, registry = null, found } = {}) {
+  const platform = platforms.find(slug)
+  if (platform === null) throw new Error(`"${slug}" is not in the platform table.`)
+
+  if (typeof romPath !== 'string' || romPath.length === 0) throw new Error('launch needs a ROM path.')
+  const resolved = path.resolve(romPath)
   if (!fs.existsSync(resolved)) throw new Error(`${path.basename(resolved)} is not there any more.`)
 
   const launcher = launcherFor(platform.slug, { registry, found: found ?? wiring.detectEmulators() })
@@ -254,4 +276,5 @@ module.exports = {
   buildCommand,
   scan,
   launch,
+  launchFile,
 }

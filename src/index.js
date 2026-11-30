@@ -19,6 +19,8 @@
 //   core.library.scan({ romsRoot, registry })        // every platform folder with games in it
 //   core.library.launch({ romsRoot, slug, romPath }) // start one, with the emulator it resolves to
 //
+//   await core.metadata.lookup({ game, platform })   // box art and year: ArcadeItalia or IGDB
+//
 // Everything is synchronous and dependency-free, so it works unchanged in Electron's main
 // process, in a preload script, and in plain Node scripts/tests. No build step, no bundler.
 
@@ -29,6 +31,7 @@ const { EmulatorRegistry } = require('./emulator-registry')
 const configFile = require('./config-file')
 const wiring = require('./emulator-wiring')
 const library = require('./library')
+const metadata = require('./metadata')
 
 module.exports = {
   platforms,
@@ -38,4 +41,5 @@ module.exports = {
   configFile,
   wiring,
   library,
+  metadata,
 }

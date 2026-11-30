@@ -411,7 +411,14 @@ try {
       romPath,
     )
     assert.equal(built.emulatorPath, path.join(temp, 'retroarch.exe'))
-    assert.deepEqual(built.args, ['-L', 'cores\\snes9x_libretro.dll', romPath])
+    // RetroArch always gets fullscreen, even from a template that does not ask for it.
+    assert.deepEqual(built.args, ['-f', '-L', 'cores\\snes9x_libretro.dll', romPath])
+
+    const asked = library.buildCommand(
+      { emulatorPath: path.join(temp, 'retroarch.exe'), argumentTemplate: '-f -L "cores\\snes9x_libretro.dll" "{rom}"' },
+      romPath,
+    )
+    assert.deepEqual(asked.args, ['-f', '-L', 'cores\\snes9x_libretro.dll', romPath])
 
     const standalone = library.buildCommand({ emulatorPath: path.join(temp, 'duckstation.exe') }, romPath)
     assert.deepEqual(standalone.args, [romPath])
@@ -456,9 +463,200 @@ try {
   fs.rmSync(temp, { recursive: true, force: true })
 }
 
-if (failures > 0) {
-  console.error(`selftest: FAILED - ${failures} of ${checks + failures} checks`)
-  process.exit(1)
+// The metadata module is the one part that talks to the network, so its checks are async and every
+// request in them is a stub: a fetch that returns a fixture, or one that fails on purpose.
+async function checkAsync(label, fn) {
+  try {
+    await fn()
+    checks += 1
+  } catch (error) {
+    failures += 1
+    console.error(`FAIL ${label}: ${error.message}`)
+  }
 }
 
-console.log(`selftest: OK - ${checks} checks against ${baseline.count} platforms`)
+const json = (body, status = 200) => ({ ok: status >= 200 && status < 300, status, json: async () => body })
+
+async function metadataChecks() {
+  const arcadeEntry = {
+    game_name: 'mslug',
+    title: 'Metal Slug (set 1)',
+    short_title: 'Metal Slug',
+    year: '1996',
+    manufacturer: 'Nazca',
+    genre: 'Platform',
+    players: 2,
+    url_image_title: 'https://adb.arcadeitalia.net/media/title/mslug.png',
+    url: 'https://adb.arcadeitalia.net/dettaglio_mame.php?game_name=mslug',
+  }
+
+  await checkAsync('metadata reads an arcade romset from ArcadeItalia', async () => {
+    core.metadata.clearCache()
+    const calls = []
+    const fetchImpl = async (url) => {
+      calls.push(String(url))
+      return json({ release: 6, result: [arcadeEntry] })
+    }
+
+    const found = await core.metadata.lookup({
+      game: { id: 'C:\\Roms\\mame\\mslug.zip', file: 'mslug.zip', title: 'mslug' },
+      platform: { slug: 'mame', category: 'Arcade' },
+      fetchImpl,
+    })
+
+    assert.equal(found.source, 'arcadeitalia')
+    assert.equal(found.title, 'Metal Slug')
+    assert.equal(found.year, '1996')
+    assert.equal(found.maker, 'Nazca')
+    assert.equal(found.image, arcadeEntry.url_image_title)
+    assert.match(calls[0], /ajax=query_mame/)
+    assert.match(calls[0], /game_name=mslug$/)
+
+    // the same game again comes out of the cache, without a second request
+    await core.metadata.lookup({ game: { id: 'C:\\Roms\\mame\\mslug.zip', file: 'mslug.zip' }, platform: { category: 'Arcade' }, fetchImpl })
+    assert.equal(calls.length, 1)
+  })
+
+  await checkAsync('metadata reads a console game from IGDB with the token', async () => {
+    core.metadata.clearCache()
+    const seen = []
+    const fetchImpl = async (url, options = {}) => {
+      seen.push({ url: String(url), options })
+      if (String(url).includes('id.twitch.tv')) return json({ access_token: 'tok123', expires_in: 5000 })
+      return json([
+        {
+          name: 'Super Mario World',
+          first_release_date: 662688000,
+          cover: { image_id: 'abc123' },
+          genres: [{ name: 'Platform' }],
+          url: 'https://www.igdb.com/games/super-mario-world',
+        },
+      ])
+    }
+
+    const found = await core.metadata.lookup({
+      game: { id: 'x', file: 'Super Mario World.sfc', title: 'Super Mario World' },
+      platform: { slug: 'snes', category: 'Home Console' },
+      igdb: { clientId: 'id1', clientSecret: 'secret1' },
+      fetchImpl,
+    })
+
+    assert.equal(found.source, 'igdb')
+    assert.equal(found.title, 'Super Mario World')
+    assert.equal(found.year, '1991')
+    assert.equal(found.image, 'https://images.igdb.com/igdb/image/upload/t_cover_big/abc123.jpg')
+    assert.equal(seen.length, 2)
+    assert.equal(seen[1].options.headers['client-id'], 'id1')
+    assert.equal(seen[1].options.headers.authorization, 'Bearer tok123')
+    assert.match(seen[1].options.body, /search "Super Mario World"/)
+  })
+
+  await checkAsync('metadata narrows by resolved platform id and keeps the most-rated cover', async () => {
+    core.metadata.clearCache()
+    const calls = []
+    const fetchImpl = async (url, options = {}) => {
+      calls.push({ url: String(url), body: String(options.body || '') })
+      if (String(url).includes('id.twitch.tv')) return json({ access_token: 'tok123', expires_in: 5000 })
+      if (String(url).includes('/v4/platforms')) return json([{ id: 19, name: 'Super Nintendo Entertainment System' }])
+      return json([
+        // search order puts the fan romhack first; the real game is only the more-rated one
+        { name: 'Super Mario World Romhack', cover: { image_id: 'hack' }, rating_count: 4 },
+        { name: 'Super Mario World', cover: { image_id: 'real' }, rating_count: 901, first_release_date: 662688000 },
+      ])
+    }
+
+    const found = await core.metadata.lookup({
+      game: { id: 'x', file: 'Super Mario World.sfc', title: 'Super Mario World' },
+      platform: { slug: 'snes', name: 'Super Nintendo Entertainment System', category: 'Home Console' },
+      igdb: { clientId: 'id1', clientSecret: 'secret1' },
+      fetchImpl,
+    })
+
+    const platforms = calls.find((call) => call.url.includes('/v4/platforms'))
+    const games = calls.filter((call) => call.url.includes('/v4/games'))
+    assert.match(platforms.body, /search "Super Nintendo Entertainment System"/)
+    assert.equal(games.length, 1)
+    assert.match(games[0].body, /where platforms = \(19\);/)
+    assert.match(games[0].body, /rating_count/)
+    assert.match(games[0].body, /limit 10;/)
+    assert.equal(found.title, 'Super Mario World')
+    assert.equal(found.image, 'https://images.igdb.com/igdb/image/upload/t_cover_big/real.jpg')
+  })
+
+  await checkAsync('metadata lists manual cover candidates, and explains IGDB refusals', async () => {
+    core.metadata.clearCache()
+    const fetchImpl = async (url, options = {}) => {
+      if (String(url).includes('id.twitch.tv')) return json({ access_token: 'tok123', expires_in: 5000 })
+      if (String(options.body).includes('limit 20;')) {
+        return json([
+          { name: 'Metal Slug', cover: { image_id: 'slug' }, first_release_date: 820454400, rating_count: 88 },
+          { name: 'No Art', rating_count: 3 },
+        ])
+      }
+      return json([])
+    }
+
+    const rows = await core.metadata.search({ name: 'Metal Slug', igdb: { clientId: 'id1', clientSecret: 'secret1' }, fetchImpl })
+    assert.equal(rows.length, 1)
+    assert.equal(rows[0].source, 'igdb')
+    assert.equal(rows[0].ref, 'slug')
+    assert.equal(rows[0].title, 'Metal Slug')
+    assert.equal(rows[0].year, '1996')
+    assert.equal(rows[0].image, 'https://images.igdb.com/igdb/image/upload/t_cover_small/slug.jpg')
+
+    const chosen = await core.metadata.resolveCandidate({ candidate: rows[0] })
+    assert.equal(chosen.image, 'https://images.igdb.com/igdb/image/upload/t_cover_big/slug.jpg')
+
+    await assert.rejects(
+      () => core.metadata.search({ name: 'Metal Slug', igdb: {}, fetchImpl }),
+      /Enter your IGDB Client ID and Secret/,
+    )
+
+    const refused = async (url) => {
+      if (String(url).includes('id.twitch.tv')) return json({ access_token: 'tok123', expires_in: 5000 })
+      return json({ message: 'Unauthorized' }, 401)
+    }
+    await assert.rejects(
+      () => core.metadata.search({ name: 'Metal Slug', igdb: { clientId: 'id1', clientSecret: 'bad' }, fetchImpl: refused }),
+      /IGDB rejected the request \(HTTP 401\)/,
+    )
+  })
+
+  await checkAsync('metadata asks nothing without credentials, and returns null on no match', async () => {
+    core.metadata.clearCache()
+    const never = async () => {
+      throw new Error('no request should be made')
+    }
+    assert.equal(await core.metadata.lookup({ game: { id: 'y', title: 'Zelda' }, platform: { category: 'Home Console' }, fetchImpl: never }), null)
+
+    const empty = async () => json({ release: 6, result: [] })
+    assert.equal(await core.metadata.lookup({ game: { id: 'z', file: 'unknown.zip' }, platform: { category: 'Arcade' }, fetchImpl: empty }), null)
+  })
+
+  await checkAsync('metadata enriches a batch and drops the failures', async () => {
+    core.metadata.clearCache()
+    const fetchImpl = async (url) => {
+      if (String(url).includes('game_name=bad')) return json({ error: 'down' }, 503)
+      return json({ result: [{ title: 'Ok', year: '1990' }] })
+    }
+
+    const found = await core.metadata.enrich({
+      games: [{ id: 'a', file: 'good.zip' }, { id: 'b', file: 'bad.zip' }, { id: 'c', file: 'alsogood.zip' }],
+      platform: { category: 'Arcade' },
+      fetchImpl,
+      max: 2,
+    })
+
+    assert.deepEqual(Object.keys(found), ['a'])
+    assert.equal(found.a.title, 'Ok')
+  })
+}
+
+metadataChecks().then(() => {
+  if (failures > 0) {
+    console.error(`selftest: FAILED - ${failures} of ${checks + failures} checks`)
+    process.exit(1)
+  }
+
+  console.log(`selftest: OK - ${checks} checks against ${baseline.count} platforms`)
+})
