@@ -168,8 +168,13 @@ function buildCommand(launcher, romPath) {
   if (emulatorPath === null) throw new Error('That launcher has no emulator path.')
 
   const args = splitArguments(emulatorConfig.formatArguments({ emulatorPath, argumentTemplate }, romPath))
-  if (isRetroArch(emulatorPath) && !args.some((arg) => FULLSCREEN_FLAGS.has(arg.toLowerCase()))) {
-    args.unshift('-f')
+  if (isRetroArch(emulatorPath)) {
+    if (!args.some((arg) => FULLSCREEN_FLAGS.has(arg.toLowerCase()))) args.unshift('-f')
+    // The wiring pass writes this beside the exe: layered with --appendconfig over RetroArch's own
+    // config, it keeps the OSD, notifications and the menu off the screen and puts the way out on
+    // Select+Start. Without the file the launch is exactly what it was.
+    const kiosk = path.join(path.dirname(emulatorPath), wiring.RETROARCH_KIOSK_FILE)
+    if (fs.existsSync(kiosk)) args.unshift(`--appendconfig=${kiosk}`)
   }
 
   return { emulatorPath, args }

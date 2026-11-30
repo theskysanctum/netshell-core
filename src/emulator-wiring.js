@@ -547,6 +547,12 @@ function wireBios(emulator, options = {}) {
       ensureDirectory(path.join(emulator.installDir, 'cores'))
       return [
         configFile.setFlatValue(path.join(emulator.installDir, 'retroarch.cfg'), 'system_directory', biosRoot),
+        // Written every pass, so an old copy cannot outlive the settings it was written for.
+        ...writeOnce(
+          path.join(emulator.installDir, RETROARCH_KIOSK_FILE),
+          RETROARCH_KIOSK,
+          (existing) => existing === RETROARCH_KIOSK,
+        ),
       ]
     }
 
@@ -618,8 +624,89 @@ function connectedPad(appDataDir) {
   }
 }
 
+// RetroArch's own retroarch.cfg stays the user's, so NetShell's living-room settings are a second
+// file the launch points at with --appendconfig. Nothing on screen but the game — no OSD, no
+// notifications, no way into the menu from a stray shoulder press — and Select+Start to quit, since
+// a pad in a living room has no Escape key. RetroArch writes its config on exit, so this file has to
+// be the one it is told about, never the one it saves to.
+const RETROARCH_KIOSK_FILE = 'netshell-retroarch.cfg'
+const RETROARCH_KIOSK = [
+  '# Written by NetShell and loaded with --appendconfig, so RetroArch\'s own retroarch.cfg is left',
+  '# alone. NetShell rewrites this file whenever it changes, so edits here are temporary.',
+  '',
+  '# An appended config is merged into the emulator\'s own on exit, which would make these settings',
+  '# permanent and quietly rewrite the retroarch.cfg this file exists to leave alone.',
+  'config_save_on_exit = "false"',
+  '',
+  '# Nothing on screen but the game.',
+  'video_font_enable = "false"',
+  'statistics_show = "false"',
+  'fps_show = "false"',
+  '',
+  '# No notification banners.',
+  'notification_show_autoconfig = "false"',
+  'notification_show_autoconfig_fails = "false"',
+  'notification_show_cheats_applied = "false"',
+  'notification_show_config_override_load = "false"',
+  'notification_show_disk_control = "false"',
+  'notification_show_fast_forward = "false"',
+  'notification_show_netplay_extra = "false"',
+  'notification_show_patch_applied = "false"',
+  'notification_show_refresh_rate = "false"',
+  'notification_show_remap_load = "false"',
+  'notification_show_save_state = "false"',
+  'notification_show_screenshot = "false"',
+  'notification_show_screenshot_duration = "0"',
+  'notification_show_screenshot_flash = "0"',
+  'notification_show_set_initial_disk = "false"',
+  'notification_show_when_menu_is_alive = "false"',
+  '',
+  '# The menu stays shut: no key, no button, no pad combo opens it.',
+  'input_menu_toggle = "nul"',
+  'input_menu_toggle_axis = "nul"',
+  'input_menu_toggle_btn = "nul"',
+  'input_menu_toggle_mbtn = "nul"',
+  'input_menu_toggle_gamepad_combo = "0"',
+  'desktop_menu_enable = "false"',
+  'input_overlay_enable = "false"',
+  '',
+  '# Hotkeys a couch press could reach by accident: state slots, speed, shaders, cheats, the pointer',
+  '# over the game. All unbound, keys and pad buttons alike.',
+  ...[
+    'input_save_state',
+    'input_load_state',
+    'input_state_slot_increase',
+    'input_state_slot_decrease',
+    'input_hold_fast_forward',
+    'input_toggle_fast_forward',
+    'input_rewind',
+    'input_shader_next',
+    'input_shader_prev',
+    'input_cheat_toggle',
+    'input_cheat_index_plus',
+    'input_cheat_index_minus',
+    'input_screenshot',
+    'input_audio_mute',
+    'input_volume_up',
+    'input_volume_down',
+    'input_ai_service',
+    'input_game_focus_toggle',
+  ].flatMap((key) => [`${key} = "nul"`, `${key}_btn = "nul"`]),
+  '',
+  '# Select held, then Start: the way out of a game. Nothing asks twice, since the prompt would go',
+  '# to an OSD that is switched off. Escape keeps working for a keyboard.',
+  'quit_press_twice = "false"',
+  'input_enable_hotkey = "nul"',
+  'input_enable_hotkey_btn = "4"',
+  'input_exit_emulator = "escape"',
+  'input_exit_emulator_axis = "nul"',
+  'input_exit_emulator_btn = "6"',
+  'input_exit_emulator_mbtn = "nul"',
+  '',
+].join('\n')
+
 /**
- * A flat "key = value" setting is moved only while it holds one of the values being corrected: the
+ * A flat "key = value" setting is moved only while it holds one of the values being corrected:
  * one an emulator ships with, never a choice someone made for themselves.
  */
 function replaceFlatSetting(file, key, wanted, corrected) {
@@ -809,6 +896,7 @@ module.exports = {
   capabilityFor,
   wireBios,
   wireInput,
+  RETROARCH_KIOSK_FILE,
   connectedPad,
   applyAchievements,
   wireAll,

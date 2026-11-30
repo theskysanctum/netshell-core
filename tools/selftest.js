@@ -93,8 +93,8 @@ try {
 
   check('RetroArch core filenames', () => {
     assert.equal(retroArchCores.getCoreFileName('snes'), 'snes9x_libretro.dll')
-    assert.equal(retroArchCores.getCoreFileName('nes'), 'fceumm_libretro.dll')
-    assert.equal(retroArchCores.getCore('nes'), 'fceumm')
+    assert.equal(retroArchCores.getCoreFileName('nes'), 'nestopia_libretro.dll')
+    assert.equal(retroArchCores.getCore('nes'), 'nestopia')
     assert.equal(retroArchCores.getCoreFileName('teknoparrot'), null)
     assert.equal(retroArchCores.getCoreFileName(undefined), null)
     assert.ok(retroArchCores.mappedSlugs().length > 0)
@@ -219,6 +219,18 @@ try {
     assert.ok(fs.existsSync(path.join(installDir, 'cores')))
     assert.ok(fs.existsSync(path.join(biosRoot, 'RetroArch')))
     assert.equal(wiring.wireBios(emulator, { biosRoot, romsRoot })[0].changed, false)
+
+    // The living-room settings ride along as their own file, which the launch appends: nothing on
+    // screen, no menu, and Select+Start out of a game.
+    const kiosk = fs.readFileSync(path.join(installDir, wiring.RETROARCH_KIOSK_FILE), 'utf8')
+    assert.ok(kiosk.includes('video_font_enable = "false"'))
+    assert.ok(kiosk.includes('input_menu_toggle = "nul"'))
+    assert.ok(kiosk.includes('input_menu_toggle_gamepad_combo = "0"'))
+    assert.ok(kiosk.includes('input_enable_hotkey_btn = "4"'))
+    assert.ok(kiosk.includes('input_exit_emulator_btn = "6"'))
+    assert.ok(kiosk.includes('quit_press_twice = "false"'))
+    // Written once per pass, byte for byte, so it cannot drift from the settings it was written for.
+    assert.equal(wiring.wireBios(emulator, { biosRoot, romsRoot }).length, 1)
   })
 
   check('BIOS wiring: RetroArch leaves the XInput driver for SDL, and keeps a driver that was chosen', () => {
@@ -379,6 +391,27 @@ try {
         .readFileSync(path.join(appDataDir, 'Cemu', 'controllerProfiles', 'controller0.xml'), 'utf8')
         .includes('0_050057564c050000e60c000000006800'),
     )
+  })
+
+  check('Library: a RetroArch launch appends the NetShell config, when it is there', () => {
+    const installDir = path.join(temp, 'emu', 'RetroArch-launch')
+    fs.mkdirSync(path.join(installDir, 'cores'), { recursive: true })
+    const emulatorPath = path.join(installDir, 'retroarch.exe')
+    const launcher = { emulatorPath, argumentTemplate: '-f -L "cores/snes9x_libretro.dll" "{rom}"' }
+    const rom = path.join(temp, 'game.sfc')
+
+    // Nothing written yet: the launch is exactly what it was before the config existed.
+    const plain = library.buildCommand(launcher, rom)
+    assert.ok(plain.args.includes('-f'))
+    assert.ok(!plain.args.some((arg) => arg.startsWith('--appendconfig=')))
+
+    fs.writeFileSync(path.join(installDir, wiring.RETROARCH_KIOSK_FILE), 'video_font_enable = "false"\n')
+    const withKiosk = library.buildCommand(launcher, rom)
+    assert.ok(
+      withKiosk.args.includes(`--appendconfig=${path.join(installDir, wiring.RETROARCH_KIOSK_FILE)}`),
+      'the appended config is named on the command line',
+    )
+    assert.ok(withKiosk.args.some((arg) => arg.endsWith('game.sfc')), 'the ROM is still last')
   })
 
   check('BIOS wiring: PCSX2 follows its portable.ini, otherwise Documents', () => {
