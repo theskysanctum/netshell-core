@@ -545,18 +545,9 @@ function wireBios(emulator, options = {}) {
       ensureDirectory(biosRoot)
       biosSubfolder(biosRoot, 'RetroArch')
       ensureDirectory(path.join(emulator.installDir, 'cores'))
-      const cfg = path.join(emulator.installDir, 'retroarch.cfg')
-
-      const changes = [configFile.setFlatValue(cfg, 'system_directory', biosRoot)]
-      // A Windows RetroArch arrives on the XInput driver, which only ever sees Xbox pads. NetShell
-      // takes its own virtual pad out of the way whenever RetroArch is in front, so that driver
-      // leaves a DualSense reading nothing at all. SDL reads both kinds, so the driver it ships with
-      // is corrected here — and a driver someone picked for themselves is left alone.
-      const driver = String(configFile.getFlatValue(cfg, 'input_joypad_driver') || '').toLowerCase()
-      if (driver === '' || driver === 'xinput') {
-        changes.push(configFile.setFlatValue(cfg, 'input_joypad_driver', 'sdl2'))
-      }
-      return changes
+      return [
+        configFile.setFlatValue(path.join(emulator.installDir, 'retroarch.cfg'), 'system_directory', biosRoot),
+      ]
     }
 
     case 'pcsx2': {
@@ -601,62 +592,113 @@ function wireBios(emulator, options = {}) {
         if (!paths.some((entry) => entry.toLowerCase() === required.toLowerCase())) paths.push(required)
       }
 
-      const changes = [configFile.setRawLineValue(iniPath, 'rompath', paths.join(';'))]
-      // A fresh mame.ini has gamepads switched off, and the provider it then uses on Windows reads a
-      // DualSense through DirectInput, so the switch is the only thing standing in the way.
-      if (String(configFile.getRawLineValue(iniPath, 'joystick') || '').trim() !== '1') {
-        changes.push(configFile.setRawLineValue(iniPath, 'joystick', '1'))
-      }
-      return changes
-    }
-
-    case 'rpcs3': {
-      // A fresh RPCS3 leaves player 1 on Null, which is no pad at all. NetShell stands its own virtual
-      // pad down for RPCS3 to read the controller itself, so the handler for the pad that is connected
-      // is put in place once, and a profile that already names one is left alone. Without a pad — or
-      // with one RPCS3 has no handler for — nothing is written rather than guessed at.
-      const profile = rpcs3PadProfile(options.padName)
-      if (!profile) return []
-      const directory = ensureDirectory(
-        path.join(rpcs3ConfigDirectory(emulator, options.appDataDir), 'input_configs', 'global'),
-      )
-      const file = path.join(directory, 'Default.yml')
-      const existing = configFile.readText(file)
-      if (existing !== null && /^\s*Handler\s*:/m.test(existing)) return []
-      fs.writeFileSync(file, profile.text)
-      return [{ changed: true, file }]
-    }
-
-    case 'xenia': {
-      // Xenia's shipped "any" already builds SDL, which reads a DualSense. An explicit XInput choice is
-      // the one that cannot see it, so that is the only value moved; anything else is left as it is.
-      const file = xeniaConfigFile(emulator, documentsDir)
-      const driver = String(configFile.getFlatValue(file, 'hid') || '').toLowerCase()
-      return driver === 'xinput' ? [configFile.setFlatValue(file, 'hid', 'sdl')] : []
-    }
-
-    case 'cemu': {
-      // Cemu names a controller by its SDL GUID, so its profile can only be written for a pad that is
-      // actually connected: the API over someone else's GUID is a controller Cemu lists and cannot
-      // read. A profile that already names an API Cemu was set to is left alone.
-      const guid = String(options.padGuid || '').trim().toLowerCase()
-      if (!/^[0-9a-f]{32}$/.test(guid)) return []
-      const directory = ensureDirectory(
-        path.join(cemuConfigDirectory(emulator, options.appDataDir), 'controllerProfiles'),
-      )
-      const file = path.join(directory, 'controller0.xml')
-      const existing = configFile.readText(file)
-      if (existing !== null) {
-        const api = (existing.match(/<api>\s*([^<]*?)\s*<\/api>/i) || [])[1] || ''
-        if (!/^xinput$/i.test(api)) return []
-      }
-      fs.writeFileSync(file, cemuControllerProfile(guid, options.padName))
-      return [{ changed: true, file }]
+      return [configFile.setRawLineValue(iniPath, 'rompath', paths.join(';'))]
     }
 
     case 'dolphin':
       // Dolphin needs no BIOS/firmware for normal operation.
       return []
+
+    default:
+      return []
+  }
+}
+
+/** The pad NetShell has open, as its feed publishes it, so a wiring pass started anywhere knows it. */
+function connectedPad(appDataDir) {
+  try {
+    const file = path.join(appDataDir || defaultAppDataDirectory(), 'netshell', 'pad-feed.json')
+    const pad = JSON.parse(fs.readFileSync(file, 'utf8')).pad
+    return {
+      name: String((pad && pad.name) || ''),
+      guid: String((pad && pad.guid) || '').toLowerCase(),
+    }
+  } catch {
+    return { name: '', guid: '' }
+  }
+}
+
+/**
+ * A flat "key = value" setting is moved only while it holds one of the values being corrected: the
+ * one an emulator ships with, never a choice someone made for themselves.
+ */
+function replaceFlatSetting(file, key, wanted, corrected) {
+  const current = String(configFile.getFlatValue(file, key) || '').toLowerCase()
+  return corrected.includes(current) ? [configFile.setFlatValue(file, key, wanted)] : []
+}
+
+/**
+ * Writes a file NetShell owns once: keeps(text) says whether what is already there is someone's own
+ * configuration, and no text at all means there is nothing to write.
+ */
+function writeOnce(file, text, keeps) {
+  if (!text) return []
+  const existing = configFile.readText(file)
+  if (existing !== null && keeps(existing)) return []
+  ensureDirectory(path.dirname(file))
+  fs.writeFileSync(file, text)
+  return [{ changed: true, file }]
+}
+
+/**
+ * The controller side of wiring. An emulator in front reads the pad itself, and NetShell stands its
+ * own virtual pad down for it there, so a driver that cannot see the connected controller leaves it
+ * with nothing at all. Each emulator has one small fix, and each of those leaves alone anything
+ * somebody already chose.
+ */
+function wireInput(emulator, options = {}) {
+  const pad =
+    options.padName || options.padGuid
+      ? { name: String(options.padName || ''), guid: String(options.padGuid || '').toLowerCase() }
+      : connectedPad(options.appDataDir)
+  const documentsDir = options.documentsDir || defaultDocumentsDirectory()
+
+  switch (emulator.id) {
+    // Windows RetroArch arrives on XInput, which only ever sees Xbox pads; SDL reads both kinds.
+    case 'retroarch':
+      return replaceFlatSetting(
+        path.join(emulator.installDir, 'retroarch.cfg'),
+        'input_joypad_driver',
+        'sdl2',
+        ['', 'xinput'],
+      )
+
+    // A fresh mame.ini has gamepads switched off, and its Windows provider already reads a DualSense.
+    case 'mame': {
+      const iniPath = path.join(emulator.installDir, 'mame.ini')
+      if (String(configFile.getRawLineValue(iniPath, 'joystick') || '').trim() === '1') return []
+      return [configFile.setRawLineValue(iniPath, 'joystick', '1')]
+    }
+
+    // "any" already builds SDL in Xenia; an explicit XInput is the value that cannot see the pad.
+    case 'xenia':
+      return replaceFlatSetting(xeniaConfigFile(emulator, documentsDir), 'hid', 'sdl', ['xinput'])
+
+    // A fresh RPCS3 leaves player 1 on Null, which is no pad at all.
+    case 'rpcs3': {
+      const profile = rpcs3PadProfile(pad.name)
+      const file = path.join(
+        rpcs3ConfigDirectory(emulator, options.appDataDir),
+        'input_configs',
+        'global',
+        'Default.yml',
+      )
+      return writeOnce(file, profile && profile.text, (text) => /^\s*Handler\s*:/m.test(text))
+    }
+
+    // Cemu names the controller by its SDL GUID, so only a pad that is here can be named in it.
+    case 'cemu': {
+      const file = path.join(
+        cemuConfigDirectory(emulator, options.appDataDir),
+        'controllerProfiles',
+        'controller0.xml',
+      )
+      const text = /^[0-9a-f]{32}$/.test(pad.guid) ? cemuControllerProfile(pad.guid, pad.name) : ''
+      return writeOnce(file, text, (existing) => {
+        const api = ((existing.match(/<api>\s*([^<]*?)\s*<\/api>/i) || [])[1] || '').trim()
+        return !/^xinput$/i.test(api)
+      })
+    }
 
     default:
       return []
@@ -722,7 +764,11 @@ function applyAchievements({ username, token, emulators = [], documentsDir = def
 function wireAll({ biosRoot, romsRoot, emulators = [], achievements = null, documentsDir, appDataDir, padName, padGuid } = {}) {
   const results = emulators.map((emulator) => {
     try {
-      return { emulatorId: emulator.id, changes: wireBios(emulator, { biosRoot, romsRoot, documentsDir, appDataDir, padName, padGuid }) }
+      const options = { biosRoot, romsRoot, documentsDir, appDataDir, padName, padGuid }
+      return {
+        emulatorId: emulator.id,
+        changes: [...wireBios(emulator, options), ...wireInput(emulator, options)],
+      }
     } catch (error) {
       return { emulatorId: emulator.id, error: error.message, changes: [] }
     }
@@ -759,6 +805,8 @@ module.exports = {
   detectEmulators,
   capabilityFor,
   wireBios,
+  wireInput,
+  connectedPad,
   applyAchievements,
   wireAll,
   romFolders,

@@ -231,16 +231,16 @@ try {
     // The driver RetroArch ships with: NetShell's virtual pad is out of the way for it, and it cannot
     // see a DualSense, so wiring moves it to SDL.
     fs.writeFileSync(cfg, 'input_joypad_driver = "xinput"\r\n')
-    const first = wiring.wireBios(emulator, { biosRoot })
-    assert.equal(first.length, 2)
-    assert.equal(first[1].changed, true)
+    const first = wiring.wireInput(emulator, {})
+    assert.equal(first.length, 1)
+    assert.equal(first[0].changed, true)
     assert.equal(configFile.getFlatValue(cfg, 'input_joypad_driver'), 'sdl2')
     // Once it is SDL there is nothing left to change.
-    assert.equal(wiring.wireBios(emulator, { biosRoot }).length, 1)
+    assert.equal(wiring.wireInput(emulator, {}).length, 0)
 
     // A driver someone picked is theirs: only the shipped one is corrected.
     fs.writeFileSync(cfg, 'input_joypad_driver = "dinput"\r\n')
-    assert.equal(wiring.wireBios(emulator, { biosRoot }).length, 1)
+    assert.equal(wiring.wireInput(emulator, {}).length, 0)
     assert.equal(configFile.getFlatValue(cfg, 'input_joypad_driver'), 'dinput')
   })
 
@@ -253,11 +253,12 @@ try {
     const biosRoot = path.join(temp, 'BIOS-mame')
     const romsRoot = path.join(temp, 'ROMS-mame')
 
-    assert.equal(wiring.wireBios(emulator, { biosRoot, romsRoot }).length, 2)
+    assert.equal(wiring.wireBios(emulator, { biosRoot, romsRoot }).length, 1)
+    assert.equal(wiring.wireInput(emulator, {}).length, 1)
     assert.equal(configFile.getRawLineValue(ini, 'joystick'), '1')
     // winhybrid still reads a DualSense through its DirectInput half: only the switch was missing.
     assert.equal(configFile.getRawLineValue(ini, 'joystickprovider'), 'auto')
-    assert.equal(wiring.wireBios(emulator, { biosRoot, romsRoot }).length, 1)
+    assert.equal(wiring.wireInput(emulator, {}).length, 0)
   })
 
   check('Wiring: Xenia is moved off an explicit XInput driver, and "any" is left alone', () => {
@@ -268,14 +269,18 @@ try {
     const biosRoot = path.join(temp, 'BIOS-xenia')
 
     fs.writeFileSync(cfg, '[HID]\r\nhid = "xinput"\r\nkeyboard_mode = 0\r\n')
-    assert.equal(wiring.wireBios(emulator, { biosRoot })[0].changed, true)
+    assert.equal(wiring.wireInput(emulator, {})[0].changed, true)
     assert.equal(configFile.getFlatValue(cfg, 'hid'), 'sdl')
-    assert.equal(wiring.wireBios(emulator, { biosRoot }).length, 0)
+    assert.equal(wiring.wireInput(emulator, {}).length, 0)
 
     // "any" already builds SDL and skips XInput, so it is not the setting that needs correcting.
     fs.writeFileSync(cfg, '[HID]\r\nhid = "any"\r\n')
-    assert.deepEqual(wiring.wireBios(emulator, { biosRoot }), [])
+    assert.deepEqual(wiring.wireInput(emulator, {}), [])
   })
+
+  // A folder nothing published a pad in: wiring that is given no pad must read none rather than
+  // finding the one this machine happens to be running with.
+  const noPad = path.join(temp, 'appdata-no-pad')
 
   check('Wiring: RPCS3 names the handler of the connected pad, and writes nothing without one', () => {
     const installDir = path.join(temp, 'emu', 'RPCS3')
@@ -285,34 +290,34 @@ try {
     const file = path.join(installDir, 'config', 'input_configs', 'global', 'Default.yml')
 
     // No pad seen, or one RPCS3 has no handler for: nothing is written rather than guessed at.
-    assert.deepEqual(wiring.wireBios(emulator, { biosRoot }), [])
-    assert.deepEqual(wiring.wireBios(emulator, { biosRoot, padName: 'Nintendo Switch Pro Controller' }), [])
+    assert.deepEqual(wiring.wireInput(emulator, { appDataDir: noPad }), [])
+    assert.deepEqual(wiring.wireInput(emulator, { appDataDir: noPad, padName: 'Nintendo Switch Pro Controller' }), [])
     assert.ok(!fs.existsSync(file))
 
     // An Xbox pad gets the XInput handler, never the DualSense one.
-    assert.equal(wiring.wireBios(emulator, { biosRoot, padName: 'Xbox Wireless Controller' })[0].changed, true)
+    assert.equal(wiring.wireInput(emulator, { padName: 'Xbox Wireless Controller' })[0].changed, true)
     let text = fs.readFileSync(file, 'utf8')
     assert.ok(/Handler: XInput/.test(text))
     assert.ok(/Device: "XInput Pad #1"/.test(text))
     assert.ok(!/DualSense/.test(text))
-    assert.deepEqual(wiring.wireBios(emulator, { biosRoot, padName: 'Xbox Wireless Controller' }), [])
+    assert.deepEqual(wiring.wireInput(emulator, { padName: 'Xbox Wireless Controller' }), [])
 
     // Each Sony pad is named for itself, the DualSense before the DualShock 4 it also resembles.
     fs.rmSync(file, { force: true })
-    wiring.wireBios(emulator, { biosRoot, padName: 'DualSense Wireless Controller' })
+    wiring.wireInput(emulator, { padName: 'DualSense Wireless Controller' })
     text = fs.readFileSync(file, 'utf8')
     assert.ok(/Handler: DualSense/.test(text))
     assert.ok(/Device: "DualSense Pad #1"/.test(text))
 
     fs.rmSync(file, { force: true })
-    wiring.wireBios(emulator, { biosRoot, padName: 'Sony Computer Entertainment Wireless Controller' })
+    wiring.wireInput(emulator, { padName: 'Sony Computer Entertainment Wireless Controller' })
     text = fs.readFileSync(file, 'utf8')
     assert.ok(/Handler: DualShock 4/.test(text))
     assert.ok(/Device: "DS4 Pad #1"/.test(text))
 
     // A profile that already names a handler is someone's choice.
     fs.writeFileSync(file, 'Player 1 Input:\r\n  Handler: Keyboard\r\n')
-    assert.deepEqual(wiring.wireBios(emulator, { biosRoot, padName: 'DualSense Wireless Controller' }), [])
+    assert.deepEqual(wiring.wireInput(emulator, { padName: 'DualSense Wireless Controller' }), [])
     assert.ok(/Handler: Keyboard/.test(fs.readFileSync(file, 'utf8')))
   })
 
@@ -324,15 +329,12 @@ try {
     const file = path.join(installDir, 'portable', 'controllerProfiles', 'controller0.xml')
 
     // No GUID means no controller Cemu could match, so nothing is written rather than guessed at.
-    assert.deepEqual(wiring.wireBios(emulator, { biosRoot }), [])
-    assert.deepEqual(wiring.wireBios(emulator, { biosRoot, padGuid: 'not-a-guid' }), [])
+    assert.deepEqual(wiring.wireInput(emulator, { appDataDir: noPad }), [])
+    assert.deepEqual(wiring.wireInput(emulator, { padGuid: 'not-a-guid' }), [])
     assert.ok(!fs.existsSync(file))
 
     const guid = '030000004c050000c405000011810000'
-    const changes = wiring.wireBios(
-      emulator,
-      { biosRoot, padGuid: guid, padName: 'DualSense Wireless Controller' },
-    )
+    const changes = wiring.wireInput(emulator, { padGuid: guid, padName: 'DualSense Wireless Controller' })
     assert.equal(changes[0].changed, true)
     const text = fs.readFileSync(file, 'utf8')
     assert.ok(text.includes('<api>SDLController</api>'))
@@ -345,12 +347,27 @@ try {
     assert.ok(/<mapping>24<\/mapping>\s*<button>40<\/button>/.test(text))
 
     // A profile Cemu already holds is not replaced.
-    assert.deepEqual(wiring.wireBios(emulator, { biosRoot, padGuid: guid }), [])
+    assert.deepEqual(wiring.wireInput(emulator, { padGuid: guid }), [])
 
     // The XInput profile is the one that cannot see this pad, so it is the one that is replaced.
     fs.writeFileSync(file, '<emulated_controller>\n\t<controller>\n\t\t<api>XInput</api>\n\t\t<uuid>0</uuid>\n\t</controller>\n</emulated_controller>\n')
-    assert.equal(wiring.wireBios(emulator, { biosRoot, padGuid: guid })[0].changed, true)
+    assert.equal(wiring.wireInput(emulator, { padGuid: guid })[0].changed, true)
     assert.ok(fs.readFileSync(file, 'utf8').includes('<api>SDLController</api>'))
+  })
+
+  check('Wiring: the pad comes from the feed when a pass is not handed one', () => {
+    const appDataDir = path.join(temp, 'appdata-pad')
+    fs.mkdirSync(path.join(appDataDir, 'netshell'), { recursive: true })
+    fs.writeFileSync(
+      path.join(appDataDir, 'netshell', 'pad-feed.json'),
+      JSON.stringify({ port: 1, token: 't', pid: 1, pad: { name: 'DualSense Wireless Controller', guid: '050057564C050000E60C000000006800' } }),
+    )
+    assert.deepEqual(wiring.connectedPad(appDataDir), {
+      name: 'DualSense Wireless Controller',
+      guid: '050057564c050000e60c000000006800',
+    })
+    // Nothing published, or a file that is not a feed: no pad rather than a guess.
+    assert.deepEqual(wiring.connectedPad(path.join(temp, 'appdata-empty')), { name: '', guid: '' })
   })
 
   check('BIOS wiring: PCSX2 follows its portable.ini, otherwise Documents', () => {
