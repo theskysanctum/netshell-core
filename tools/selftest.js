@@ -226,8 +226,9 @@ try {
     assert.ok(kiosk.includes('video_font_enable = "false"'))
     assert.ok(kiosk.includes('input_menu_toggle = "nul"'))
     assert.ok(kiosk.includes('input_menu_toggle_gamepad_combo = "0"'))
-    assert.ok(kiosk.includes('input_enable_hotkey_btn = "4"'))
-    assert.ok(kiosk.includes('input_exit_emulator_btn = "6"'))
+    // Leaving is the launcher's menu, so RetroArch must not also quit on Select+Start itself.
+    assert.ok(kiosk.includes('input_enable_hotkey_btn = "nul"'))
+    assert.ok(kiosk.includes('input_exit_emulator_btn = "nul"'))
     assert.ok(kiosk.includes('quit_press_twice = "false"'))
     // Written once per pass, byte for byte, so it cannot drift from the settings it was written for.
     assert.equal(wiring.wireBios(emulator, { biosRoot, romsRoot }).length, 1)
