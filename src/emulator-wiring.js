@@ -442,10 +442,18 @@ function wireBios(emulator, options = {}) {
       ensureDirectory(biosRoot)
       biosSubfolder(biosRoot, 'RetroArch')
       ensureDirectory(path.join(emulator.installDir, 'cores'))
+      const cfg = path.join(emulator.installDir, 'retroarch.cfg')
 
-      return [
-        configFile.setFlatValue(path.join(emulator.installDir, 'retroarch.cfg'), 'system_directory', biosRoot),
-      ]
+      const changes = [configFile.setFlatValue(cfg, 'system_directory', biosRoot)]
+      // A Windows RetroArch arrives on the XInput driver, which only ever sees Xbox pads. NetShell
+      // takes its own virtual pad out of the way whenever RetroArch is in front, so that driver
+      // leaves a DualSense reading nothing at all. SDL reads both kinds, so the driver it ships with
+      // is corrected here — and a driver someone picked for themselves is left alone.
+      const driver = String(configFile.getFlatValue(cfg, 'input_joypad_driver') || '').toLowerCase()
+      if (driver === '' || driver === 'xinput') {
+        changes.push(configFile.setFlatValue(cfg, 'input_joypad_driver', 'sdl2'))
+      }
+      return changes
     }
 
     case 'pcsx2': {

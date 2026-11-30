@@ -221,6 +221,29 @@ try {
     assert.equal(wiring.wireBios(emulator, { biosRoot, romsRoot })[0].changed, false)
   })
 
+  check('BIOS wiring: RetroArch leaves the XInput driver for SDL, and keeps a driver that was chosen', () => {
+    const installDir = path.join(temp, 'emu', 'RetroArch-input')
+    fs.mkdirSync(installDir, { recursive: true })
+    const cfg = path.join(installDir, 'retroarch.cfg')
+    const biosRoot = path.join(temp, 'BIOS-input')
+    const emulator = { id: 'retroarch', name: 'RetroArch', installDir, exePath: path.join(installDir, 'retroarch.exe') }
+
+    // The driver RetroArch ships with: NetShell's virtual pad is out of the way for it, and it cannot
+    // see a DualSense, so wiring moves it to SDL.
+    fs.writeFileSync(cfg, 'input_joypad_driver = "xinput"\r\n')
+    const first = wiring.wireBios(emulator, { biosRoot })
+    assert.equal(first.length, 2)
+    assert.equal(first[1].changed, true)
+    assert.equal(configFile.getFlatValue(cfg, 'input_joypad_driver'), 'sdl2')
+    // Once it is SDL there is nothing left to change.
+    assert.equal(wiring.wireBios(emulator, { biosRoot }).length, 1)
+
+    // A driver someone picked is theirs: only the shipped one is corrected.
+    fs.writeFileSync(cfg, 'input_joypad_driver = "dinput"\r\n')
+    assert.equal(wiring.wireBios(emulator, { biosRoot }).length, 1)
+    assert.equal(configFile.getFlatValue(cfg, 'input_joypad_driver'), 'dinput')
+  })
+
   check('BIOS wiring: PCSX2 follows its portable.ini, otherwise Documents', () => {
     const biosRoot = path.join(temp, 'BIOS')
 
