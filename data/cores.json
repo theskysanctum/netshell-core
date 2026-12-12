@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "coreVersion": "1.5.20",
+  "coreVersion": "1.6.0",
   "cores": [
     {
       "slug": "3ds",
