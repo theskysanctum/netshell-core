@@ -1,11 +1,6 @@
 {
   "schemaVersion": 1,
-  "coreVersion": "1.5.18",
-  "source": {
-    "repo": "theskysanctum/gridshell",
-    "ref": "master",
-    "commit": "8163e9df1ca49e5da77eaee534a0b350e3828feb"
-  },
+  "coreVersion": "1.5.20",
   "cores": [
     {
       "slug": "3ds",

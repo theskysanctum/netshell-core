@@ -47,8 +47,6 @@ try {
     assert.equal(table.coreVersion, version)
     assert.equal(table.platforms.length, baseline.count)
     assert.match(table.dataHash, /^[0-9a-f]{64}$/)
-    assert.match(table.source.commit, /^[0-9a-f]{40}$/)
-    assert.equal(table.source.repo, 'theskysanctum/gridshell')
     assert.equal(platforms.coreVersion(), version)
     assert.equal(platforms.dataHash(), table.dataHash)
   })

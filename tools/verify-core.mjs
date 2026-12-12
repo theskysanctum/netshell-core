@@ -30,7 +30,6 @@ const SLUG = /^[a-z0-9][a-z0-9+-]*$/
 const EXTENSION = /^\.[a-z0-9]+$/
 const CORE = /^[a-z0-9_]+$/
 const SEMVER = /^\d+\.\d+\.\d+$/
-const COMMIT = /^[0-9a-f]{40}$/
 
 const problems = []
 const fail = (message) => problems.push(message)
@@ -71,12 +70,6 @@ function checkEnvelope(doc, label) {
   if (doc.schemaVersion !== 1) fail(`${label}.schemaVersion must be 1, got ${doc.schemaVersion}`)
   if (doc.coreVersion !== version) {
     fail(`${label}.coreVersion (${doc.coreVersion}) does not match VERSION (${version})`)
-  }
-  if (!doc.source || !COMMIT.test(doc.source.commit ?? '')) {
-    fail(`${label}.source.commit must be a 40-character sha`)
-  }
-  if (doc.source?.repo !== 'theskysanctum/gridshell') {
-    fail(`${label}.source.repo must be theskysanctum/gridshell`)
   }
   return true
 }
@@ -180,4 +173,3 @@ if (problems.length > 0) {
 
 console.log(`verify-core: OK - ${slugs.length} platforms, ${coresDoc.cores.length} cores, v${version}`)
 console.log(`  baseline sha256 ${baseline.sha256}`)
-console.log(`  source ${platformsDoc.source.repo}@${platformsDoc.source.commit.slice(0, 12)}`)

@@ -53,7 +53,6 @@ src/keyboard/keyboard.js      selection, shift, caps and modifiers, handed to th
 src/theme/theme.css           the shell's theme: fonts, greys, accent, fills and the backdrop
 src/theme/theme.js            the one theme applier: palette, secondary, dim, font and shades
 src/theme/fonts/              Exo 2, Roboto, Rajdhani, Orbitron and Inter, with licences
-tools/import-platform-data.mjs  regenerates the three data files from upstream source
 tools/verify-core.mjs         shape checks + the append-only slug contract
 tools/selftest.js             exercises the modules against the real data
 tools/sync-to-app.sh          vendors this folder into an app, or checks for drift
@@ -217,20 +216,11 @@ core.apiKeys.filePath({ appDataDir })             // …/netshell/api.json
 Pass the app's own `appDataDir` (Electron's `app.getPath('appData')`) so every program resolves the
 same profile; an app that omits it gets the platform default for `appData`.
 
-## Regenerating the data
+## Changing the data
 
-Only needed if the table itself changes (a new platform, a corrected extension):
+`data/platforms.json` and `data/cores.json` are the table now: the C# program they were first copied
+from is gone, so a new platform or a corrected extension is an edit of those two files by hand.
 
-```bash
-mkdir -p /tmp/gs-src && cd /tmp/gs-src
-base=https://raw.githubusercontent.com/theskysanctum/gridshell/master/src/GridShell.Core/Tiles
-curl -sSfLO $base/EmulationPlatform.cs
-curl -sSfLO $base/RetroArchCoreCatalog.cs
-
-cd - && node tools/import-platform-data.mjs --source /tmp/gs-src \
-  --commit 8163e9df1ca49e5da77eaee534a0b350e3828feb
-```
-
-The importer refuses duplicates, invalid slugs, unknown core slugs and empty extension lists, and
-prints the new baseline hash. `--commit` must be the full sha the files were fetched at, so the
-provenance in `data/*.json` always matches the actual source.
+`npm run verify` checks the shape, the version and the baseline, and `npm test` exercises the modules
+against the data. The baseline is append-only, so a removed slug fails the verify step: the table can
+grow and be corrected, never shrink.

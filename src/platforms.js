@@ -89,11 +89,6 @@ function coreVersion() {
   return current().coreVersion
 }
 
-/** { repo, ref, commit } - which upstream snapshot the table was generated from. */
-function source() {
-  return current().source
-}
-
 /** SHA-256 of the platforms.json bytes, for drift checks and an app's About panel. */
 function dataHash() {
   return current().dataHash
@@ -182,7 +177,6 @@ module.exports = {
   current,
   all,
   coreVersion,
-  source,
   dataHash,
   find,
   isKnownSlug,
