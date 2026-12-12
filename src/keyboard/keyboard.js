@@ -9,9 +9,9 @@
 // passes the prefs it saved through window.keyboard.prefs — palette, secondary, dim and font — and the
 // theme module applies them, so the grid looks the same in either program.
 //
-// Two layouts share the one window: the full keyboard, and a digits-only pad for a PIN field. The
-// host says which before each open, so the pad is never the full grid with the letters simply
-// unreachable.
+// Two layouts share the one window: the full keyboard, and the controller pad drawn for a PIN field.
+// The host says which before each open, so a PIN field never gets the full grid with the letters
+// simply unreachable.
 
 const api = window.keyboard
 const beforeEl = document.getElementById('before')
@@ -138,22 +138,6 @@ const SYMBOL_LAYOUT = [
   { indent: 0, keys: bottomRow('Letters') },
 ]
 
-// The PIN pad: digits only, three a row, with backspace on the left of the bottom row and Enter on
-// the right. Nothing on it can put a letter into a field that only takes numbers.
-const PIN_LAYOUT = [
-  { indent: 0, keys: ['1', '2', '3'].map((char) => charKey(char)) },
-  { indent: 0, keys: ['4', '5', '6'].map((char) => charKey(char)) },
-  { indent: 0, keys: ['7', '8', '9'].map((char) => charKey(char)) },
-  {
-    indent: 0,
-    keys: [
-      { label: 'Bksp', action: 'backspace', compact: '⌫' },
-      charKey('0'),
-      { label: 'Enter', action: 'key', vk: VK.ENTER, compact: '⏎' },
-    ],
-  },
-]
-
 let mode = 'text'
 let layout = TEXT_LAYOUT
 let selectedRow = 0
@@ -226,7 +210,6 @@ function buildRows() {
     rowsEl.append(rowEl)
     keyEls.push(elements)
   }
-  rowsEl.classList.toggle('pin', mode === 'pin')
 }
 
 function shiftedChar(key) {
@@ -519,7 +502,8 @@ if (api) {
       mode = next
       document.body.classList.toggle('pin', mode === 'pin')
       showPad(mode === 'pin')
-      setLayout(mode === 'pin' ? PIN_LAYOUT : TEXT_LAYOUT)
+      // The pad draws its own buttons, so the grid stays the letter page underneath it.
+      setLayout(TEXT_LAYOUT)
       reset()
       applyHint()
     })

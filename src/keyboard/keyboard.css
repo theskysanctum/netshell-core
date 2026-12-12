@@ -205,22 +205,6 @@ body.pin .message {
   display: none;
 }
 
-/* The PIN pad: twelve keys, so they are centred and made larger, the way a number pad reads. */
-.rows.pin {
-  align-items: center;
-}
-
-.rows.pin .key {
-  width: calc(64px * var(--ui, 1));
-  height: calc(64px * var(--ui, 1));
-  font-size: calc(20px * var(--ui, 1));
-}
-
-.rows.pin .key.action {
-  width: calc(84px * var(--ui, 1));
-  font-size: calc(13px * var(--ui, 1));
-}
-
 .row {
   display: flex;
 }
