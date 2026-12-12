@@ -547,12 +547,7 @@ function wireBios(emulator, options = {}) {
       ensureDirectory(path.join(emulator.installDir, 'cores'))
       return [
         configFile.setFlatValue(path.join(emulator.installDir, 'retroarch.cfg'), 'system_directory', biosRoot),
-        // Written every pass, so an old copy cannot outlive the settings it was written for.
-        ...writeOnce(
-          path.join(emulator.installDir, RETROARCH_KIOSK_FILE),
-          RETROARCH_KIOSK,
-          (existing) => existing === RETROARCH_KIOSK,
-        ),
+        ...writeRetroArchKiosk(emulator),
       ]
     }
 
@@ -626,11 +621,23 @@ function connectedPad(appDataDir) {
 
 // RetroArch's own retroarch.cfg stays the user's, so NetShell's living-room settings are a second
 // file the launch points at with --appendconfig. Nothing on screen but the game — no OSD, no
-// notifications, no way into the menu from a stray shoulder press — and Select+Start to quit, since
-// a pad in a living room has no Escape key. RetroArch writes its config on exit, so this file has to
-// be the one it is told about, never the one it saves to.
+// notifications, no way into the menu from a stray shoulder press — and the Guide button back to
+// NetShell's card to quit, since a pad in a living room has no Escape key. RetroArch writes its
+// config on exit, so this file has to be the one it is told about, never the one it saves to.
+//
+// The port 1 block below has been broken and repaired four times, always by a tidying change: a
+// fixed index, the binds dropped, autodetection left on. It is load bearing, not a leftover. Do not
+// re-order it, do not write a fixed index into it (the index is the bridge pad's place in the list
+// RetroArch sees, which electron/gamepad.js counts at launch; the XInput slot is a different
+// number), and do not let autodetection back on. test/retroarch-kiosk.test.js fails if any of that
+// happens, and says which line broke.
 const RETROARCH_KIOSK_FILE = 'netshell-retroarch.cfg'
-const RETROARCH_KIOSK = [
+// The kiosk text, with port 1 asking for the pad at `padIndex`. The caller works the index out from
+// the pads NetShell can see at that moment; it is never an XInput slot number, which is a different
+// count from the one RetroArch uses.
+function retroArchKiosk(padIndex) {
+  const index = Number.isInteger(padIndex) && padIndex >= 0 ? padIndex : 1
+  return [
   '# Written by NetShell and loaded with --appendconfig, so RetroArch\'s own retroarch.cfg is left',
   '# alone. NetShell rewrites this file whenever it changes, so edits here are temporary.',
   '',
@@ -670,6 +677,39 @@ const RETROARCH_KIOSK = [
   'desktop_menu_enable = "false"',
   'input_overlay_enable = "false"',
   '',
+  '# Port 1 is the bridge\'s pad, and this block is what puts it there. RetroArch hands port 1 to the',
+  '# pad at the index asked for, and it numbers pads in the order they are plugged in: the bridge\'s',
+  '# pad comes after every controller that was already connected, so the launch asks for its place',
+  '# in that list, not for XInput slot 0. Autodetection stays off, or it takes port 1 back and these',
+  '# numbers land on a controller. The numbers are RetroArch\'s own Xbox 360 profile in',
+  '# autoconfig/xinput; they match the bridge\'s pad, never the controller.',
+  'input_autodetect_enable = "false"',
+  `input_player1_joypad_index = "${index}"`,
+  'input_player1_a_btn = "1"',
+  'input_player1_b_btn = "0"',
+  'input_player1_x_btn = "3"',
+  'input_player1_y_btn = "2"',
+  'input_player1_l_btn = "4"',
+  'input_player1_r_btn = "5"',
+  'input_player1_l2_axis = "+4"',
+  'input_player1_r2_axis = "+5"',
+  'input_player1_l3_btn = "8"',
+  'input_player1_r3_btn = "9"',
+  'input_player1_start_btn = "6"',
+  'input_player1_select_btn = "7"',
+  'input_player1_up_btn = "h0up"',
+  'input_player1_down_btn = "h0down"',
+  'input_player1_left_btn = "h0left"',
+  'input_player1_right_btn = "h0right"',
+  'input_player1_l_x_plus_axis = "+0"',
+  'input_player1_l_x_minus_axis = "-0"',
+  'input_player1_l_y_plus_axis = "-1"',
+  'input_player1_l_y_minus_axis = "+1"',
+  'input_player1_r_x_plus_axis = "+2"',
+  'input_player1_r_x_minus_axis = "-2"',
+  'input_player1_r_y_plus_axis = "-3"',
+  'input_player1_r_y_minus_axis = "+3"',
+  '',
   '# Saving and loading are the launcher panel\'s rows: it hides, then sends one of these two keys to the',
   '# game itself. No pad button is bound to either, so a resting thumb cannot overwrite a save, and a',
   '# keyboard keeps F2 and F4 for anyone at a desk.',
@@ -703,9 +743,9 @@ const RETROARCH_KIOSK = [
     'input_game_focus_toggle',
   ].flatMap((key) => [`${key} = "nul"`, `${key}_btn = "nul"`]),
   '',
-  '# Leaving is the launcher\'s: Select+Start opens NetShell\'s menu, and its first row closes this',
-  '# emulator the way Alt+F4 would. RetroArch must not quit on the pair as well, or the menu would',
-  '# open over a game that is already going away. Escape keeps working for a keyboard.',
+  '# Leaving is the launcher\'s: Guide opens NetShell\'s card, and its first row closes this',
+  '# emulator the way Alt+F4 would. RetroArch must not quit on a pad button as well, or the card',
+  '# would open over a game that is already going away. Escape keeps working for a keyboard.',
   'quit_press_twice = "false"',
   'input_enable_hotkey = "nul"',
   'input_enable_hotkey_btn = "nul"',
@@ -714,7 +754,24 @@ const RETROARCH_KIOSK = [
   'input_exit_emulator_btn = "nul"',
   'input_exit_emulator_mbtn = "nul"',
   '',
-].join('\n')
+  ].join('\n')
+}
+
+/**
+ * The kiosk file beside a RetroArch exe, written every pass so an old copy cannot outlive the
+ * settings it was written for - including the port 1 index, which a launch works out from the pads
+ * NetShell can see and rewrites before it starts the emulator. One controller is the case left out
+ * of the argument; a caller that has counted them passes the count.
+ */
+function writeRetroArchKiosk(emulator, padIndex) {
+  if (!emulator || emulator.id !== 'retroarch' || !emulator.installDir) return []
+  const text = retroArchKiosk(padIndex)
+  return writeOnce(
+    path.join(emulator.installDir, RETROARCH_KIOSK_FILE),
+    text,
+    (existing) => existing === text,
+  )
+}
 
 /**
  * A flat "key = value" setting is moved only while it holds one of the values being corrected:
@@ -911,6 +968,7 @@ module.exports = {
   wireBios,
   wireInput,
   RETROARCH_KIOSK_FILE,
+  writeRetroArchKiosk,
   connectedPad,
   applyAchievements,
   wireAll,

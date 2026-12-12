@@ -221,12 +221,12 @@ try {
     assert.equal(wiring.wireBios(emulator, { biosRoot, romsRoot })[0].changed, false)
 
     // The living-room settings ride along as their own file, which the launch appends: nothing on
-    // screen, no menu, and Select+Start out of a game.
+    // screen, no menu, and the Guide button out of a game.
     const kiosk = fs.readFileSync(path.join(installDir, wiring.RETROARCH_KIOSK_FILE), 'utf8')
     assert.ok(kiosk.includes('video_font_enable = "false"'))
     assert.ok(kiosk.includes('input_menu_toggle = "nul"'))
     assert.ok(kiosk.includes('input_menu_toggle_gamepad_combo = "0"'))
-    // Leaving is the launcher's menu, so RetroArch must not also quit on Select+Start itself.
+    // Leaving is the launcher's card, so RetroArch must not also quit on a pad button itself.
     assert.ok(kiosk.includes('input_enable_hotkey_btn = "nul"'))
     assert.ok(kiosk.includes('input_exit_emulator_btn = "nul"'))
     assert.ok(kiosk.includes('quit_press_twice = "false"'))

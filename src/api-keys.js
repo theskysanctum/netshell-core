@@ -17,6 +17,12 @@ const SERVICES = {
   realdebrid: ['token'],
   retroachievements: ['username', 'key'],
   github: ['token'],
+  // The Media Center's catalogues: two general ones, two adult ones, and AniList for anime.
+  tmdb: ['key', 'token'],
+  tvdb: ['key'],
+  anilist: ['token'],
+  stashdb: ['key'],
+  theporndb: ['token'],
 }
 
 /** The roaming profile that holds NetShell's own folder; an explicit one wins, for tests. */
