@@ -47,6 +47,12 @@ src/emulator-wiring.js        detection + BIOS folders, RetroArch system_directo
                               wiring, RetroAchievements
 src/api-keys.js               the family's API keys: one file in the profile, known services only
 src/index.js                  the one entry point: platforms, wiring, library, apiKeys and the rest
+src/keyboard/index.html       the shared on-screen key grid: the page, its styles and its logic
+src/keyboard/keyboard.css     the grid's own theme, tinted by the host's accent
+src/keyboard/keyboard.js      selection, shift, caps and modifiers, handed to the host to type
+src/theme/theme.css           the shell's theme: fonts, greys, accent, fills and the backdrop
+src/theme/theme.js            the one theme applier: palette, secondary, dim, font and shades
+src/theme/fonts/              Exo 2, Roboto, Rajdhani, Orbitron and Inter, with licences
 tools/import-platform-data.mjs  regenerates the three data files from upstream source
 tools/verify-core.mjs         shape checks + the append-only slug contract
 tools/selftest.js             exercises the modules against the real data
@@ -128,6 +134,36 @@ process, in a preload script and in tests. There is no transpile, bundle or inst
 vendored folder is the source.
 
 Each app keeps its registry at its own path under its own app-data folder. Never a shared file.
+
+### The on-screen key grid
+
+`src/keyboard/` is the one page two programs show: the launcher's keyboard window
+(`electron/keyboard.js`) and Play's (`netshell-play/keyboard.js`). The grid is shared; the door is
+each program's, because who owns the pad and where a key goes differ per program — the launcher types
+system-wide through SendInput, Play types into its own fields.
+
+The page only knows `window.keyboard`, which the host's preload exposes:
+
+```js
+type(text)  key(vk)  combo(vk, modifiers)  close()
+prefs() → { accent }  onAction(action)  onHint(nintendo)  onMode('text' | 'pin')
+```
+
+It sends `accept`, `up`, `down`, `left`, `right`, `backspace`, `space`, `shift` and `reset` as
+actions, never keyboard events. A PIN field asks for the digits pad through `onMode('pin')`, and that
+pad is the keypad Windows 11 shows at sign-in with a controller plugged in: a digit on every button,
+no key to walk to, and the host sends `type:<digit>` for a button and `enter` for the submit. The
+window is created `focusable: false` and shown inactive, so it
+never takes focus: the host's own window keeps it, and its focused field receives what the grid
+types. The page is drawn in the shell's own theme — `src/theme/` holds `theme.css`, `theme.js` and the
+fonts — and reads its own width as the scale, so the grid looks the same in either program: the host
+passes the prefs it saved, palette, secondary, dim and font, through `prefs()` and the theme applies
+them exactly as it does for every shell page.
+
+The theme moved in here beside the grid for the same reason: a window drawn in it can live in this
+folder and be shown by any program. `src/keyboard/` and `src/theme/` are the core's page assets, not
+modules — nothing in `src/index.js` requires them, and the shell's pages and the grid load them by
+path.
 
 ### Where art and years come from
 

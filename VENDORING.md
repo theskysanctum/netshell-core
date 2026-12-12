@@ -30,6 +30,8 @@ Cost is per *affected app*, not per line of code. The affected set comes from wh
 | `data/cores.json` — add/correct a core | NetShell Setup, NetShell ROMs | ~20 min |
 | `config-file.js` / `emulator-wiring.js` — writer behaviour | NetShell Setup, NetShell Achievements, NetShell ROMs, NetShell Store | 1–2 h: 4 syncs + exercising writes against a real emulator |
 | `emulator-registry.js` — store shape | Any app with a registry (all of the above) | 1–2 h, plus a load test with a pre-existing file |
+| `src/keyboard/` — the shared key grid | Every app that hosts it: NetShell's keyboard window, Play's, and any future program's | ~20 min each: a preload bridge and a host window |
+| `src/theme/` — the shell's theme | Every app that shows one of its windows: NetShell's bar, menu, desktop, status, toast and keyboard | ~15 min each: relative links in the page's head |
 | `platforms.js` — loader/helpers | Every app that requires the core | ~1 h mechanical |
 | Library scanners (`library/`, later) | NetShell Games, NetShell ROMs, NetShell Store | ~30 min |
 | Downloads (`downloads/`, later) | NetShell Downloads only | ~15 min |

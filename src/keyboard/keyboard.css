@@ -1,0 +1,406 @@
+/* The keys are drawn in the shell's own theme: theme.css holds the fonts, the greys and the accent
+   defaults, and theme.js turns the saved prefs into the palette, the secondary, the dim and the font.
+   The only thing this page brings is --ui, the window's own scale. */
+html,
+body {
+  height: 100%;
+  margin: 0;
+  background: transparent;
+  overflow: hidden;
+}
+
+body {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  font-family: var(--font);
+  color: #ededed;
+  -webkit-user-select: none;
+  user-select: none;
+  cursor: default;
+}
+
+/* The console keyboard: the message line and the key grid on the left, the preview column on the
+   right. Half transparent, so whatever is being typed into still reads behind it, with the accent
+   as a hairline and a faint wash in the top corner. */
+.panel {
+  display: flex;
+  align-items: stretch;
+  gap: calc(12px * var(--ui, 1));
+  padding: calc(12px * var(--ui, 1)) calc(14px * var(--ui, 1)) calc(10px * var(--ui, 1));
+  background:
+    radial-gradient(360px 180px at 12% -20%, var(--accent-soft, transparent), transparent 72%),
+    rgba(2, 2, 4, 0.5);
+  border: 1px solid var(--accent-line);
+  border-radius: var(--radius-lg, 16px);
+  box-shadow: var(--elev-3, 0 24px 60px rgba(0, 0, 0, 0.55));
+  backdrop-filter: blur(2px);
+}
+
+.board {
+  display: flex;
+  flex-direction: column;
+  gap: calc(8px * var(--ui, 1));
+}
+
+/* The message line: the words typed so far, under the small label the console puts over it. */
+.message {
+  display: flex;
+  flex-direction: column;
+  gap: calc(4px * var(--ui, 1));
+}
+
+.message-label {
+  padding-left: calc(2px * var(--ui, 1));
+  color: var(--muted);
+  font-size: calc(10.5px * var(--ui, 1));
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  opacity: 0.75;
+  text-transform: uppercase;
+}
+
+.preview {
+  display: flex;
+  align-items: center;
+  min-height: calc(34px * var(--ui, 1));
+  padding: calc(6px * var(--ui, 1)) calc(10px * var(--ui, 1));
+  background: rgba(255, 255, 255, 0.05);
+  border: 1px solid rgba(255, 255, 255, 0.09);
+  border-radius: var(--radius-sm, 9px);
+  font-size: calc(17px * var(--ui, 1));
+  line-height: 1;
+  white-space: pre;
+  overflow: hidden;
+}
+
+.caret {
+  flex: none;
+  width: 2px;
+  height: calc(19px * var(--ui, 1));
+  margin: 0 1px;
+  background: var(--accent);
+  /* NetShell's caret fades out and back over one second, not a hard on/off blink. */
+  animation: blink 1s ease-in-out infinite;
+}
+
+@keyframes blink {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0;
+  }
+}
+
+.rows {
+  display: flex;
+  flex-direction: column;
+}
+
+/* The grid keeps a display rule of its own, so the hidden attribute needs one too. */
+.rows[hidden] {
+  display: none;
+}
+
+/* The controller PIN pad: the buttons in the shape a pad is held, each cap carrying the digit it
+   types. Nothing is selected or walked here, so no ring is drawn. */
+.pad {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: calc(12px * var(--ui, 1)) calc(28px * var(--ui, 1));
+  justify-items: center;
+  padding: calc(4px * var(--ui, 1)) 0;
+}
+
+.pad[hidden] {
+  display: none;
+}
+
+.pad-side {
+  display: grid;
+  grid-template-rows: auto 1fr;
+  gap: calc(10px * var(--ui, 1));
+  justify-items: center;
+}
+
+.pad-triggers {
+  display: flex;
+  gap: calc(14px * var(--ui, 1));
+}
+
+.pad-cross {
+  display: grid;
+  grid-template-columns: repeat(3, auto);
+  gap: calc(4px * var(--ui, 1));
+  place-items: center;
+}
+
+.pad-blank {
+  width: calc(56px * var(--ui, 1));
+  height: calc(56px * var(--ui, 1));
+}
+
+.pad-hub {
+  width: calc(22px * var(--ui, 1));
+  height: calc(22px * var(--ui, 1));
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.1);
+}
+
+.pad-faces {
+  display: grid;
+  grid-template-columns: repeat(2, auto);
+  gap: calc(14px * var(--ui, 1));
+  align-content: center;
+  place-items: center;
+}
+
+.pad-key {
+  display: flex;
+  flex-direction: column;
+  gap: calc(2px * var(--ui, 1));
+  width: calc(56px * var(--ui, 1));
+  height: calc(56px * var(--ui, 1));
+}
+
+.pad-key b {
+  font-size: calc(20px * var(--ui, 1));
+  line-height: 1;
+}
+
+.pad-name {
+  font-size: calc(10px * var(--ui, 1));
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  opacity: 0.75;
+}
+
+.pad-key-wide {
+  width: calc(104px * var(--ui, 1));
+}
+
+.pad-foot {
+  grid-column: 1 / -1;
+  display: flex;
+  align-items: center;
+  gap: calc(14px * var(--ui, 1));
+}
+
+.pad-note {
+  color: var(--muted);
+  font-size: calc(11px * var(--ui, 1));
+}
+
+/* A PIN is never drawn, so the column of word predictions has nothing to offer with the pad up. */
+body.pin .side {
+  display: none;
+}
+
+/* A button press leaves the pad as it was: no character appears on it and no cap lights up. The
+   digits go to the field, which shows its own dots, the way Windows 11's sign-in pad does. */
+body.pin .message {
+  display: none;
+}
+
+/* The PIN pad: twelve keys, so they are centred and made larger, the way a number pad reads. */
+.rows.pin {
+  align-items: center;
+}
+
+.rows.pin .key {
+  width: calc(64px * var(--ui, 1));
+  height: calc(64px * var(--ui, 1));
+  font-size: calc(20px * var(--ui, 1));
+}
+
+.rows.pin .key.action {
+  width: calc(84px * var(--ui, 1));
+  font-size: calc(13px * var(--ui, 1));
+}
+
+.row {
+  display: flex;
+}
+
+/* A keycap on the console's own display scale: the window is WIDTH x HEIGHT times --ui, and so are
+   the keys, the row indents and the type inside them, so the grid keeps its proportions on a 4K
+   television instead of shrinking into the middle. The caps keep their own dark fill, because the
+   panel behind them is half transparent and a bright wallpaper would otherwise wash out the labels. */
+.panel .key {
+  width: calc(54px * var(--ui, 1));
+  height: calc(54px * var(--ui, 1));
+  margin: calc(2px * var(--ui, 1));
+  font-size: calc(18px * var(--ui, 1));
+  background: linear-gradient(180deg, rgba(28, 29, 33, 0.92), rgba(12, 13, 16, 0.92));
+  border-color: rgba(255, 255, 255, 0.1);
+}
+
+.panel .key.action {
+  width: calc(68px * var(--ui, 1));
+}
+
+.panel .key.wide {
+  width: calc(178px * var(--ui, 1));
+}
+
+/* Line Break is a word, not a letter: it takes the room the words beside it take. */
+.panel .key.line {
+  width: calc(132px * var(--ui, 1));
+}
+
+/* The bottom line carries ten keys, so most of them are cut to a letter's width and the page key
+   takes the room its word needs. */
+.panel .key.narrow {
+  width: calc(54px * var(--ui, 1));
+}
+
+.panel .key.mid {
+  width: calc(84px * var(--ui, 1));
+}
+
+.key .compact {
+  display: none;
+}
+
+.key {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 38px;
+  height: 38px;
+  margin: 2px;
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.09), rgba(255, 255, 255, 0.04));
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: var(--radius-xs, 8px);
+  font-size: 18px;
+  /* The labels are read across a room, so every cap is bold and near white, not the body's grey. */
+  font-weight: 700;
+  color: #f7f7f7;
+  transition: background var(--speed, 140ms) ease, border-color var(--speed, 140ms) ease,
+    transform 90ms ease;
+}
+
+.key:hover {
+  background: linear-gradient(180deg, rgba(58, 60, 66, 0.95), rgba(24, 25, 29, 0.95));
+  border-color: rgba(255, 255, 255, 0.2);
+}
+
+.key:active {
+  transform: translateY(1px);
+}
+
+/* Shift waiting for its next key, and caps lock / a held Ctrl, Alt or Win. */
+.key.on {
+  border-color: transparent;
+  background: var(--blend-fill);
+  color: var(--accent-ink);
+}
+
+/* The selection ring, readable at a glance while navigating with a controller. */
+.key.selected {
+  border-color: transparent;
+  background: var(--blend-fill-reverse);
+  color: var(--accent-ink);
+  box-shadow: 0 0 0 1px var(--accent-line), 0 6px 18px -10px var(--accent-glow);
+}
+
+/* The shifted character, printed in the corner like a real keycap. */
+.badge {
+  position: absolute;
+  top: 1px;
+  right: 3px;
+  font-size: 9.5px;
+  font-weight: 600;
+  opacity: 0.85;
+}
+
+/* The right column: the words the typed letters could become, then the word as it stands. */
+.side {
+  display: flex;
+  flex-direction: column;
+  gap: calc(8px * var(--ui, 1));
+  width: calc(206px * var(--ui, 1));
+}
+
+/* A square, the way the console draws it, holding one line per suggestion. */
+.predictions {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  gap: calc(3px * var(--ui, 1));
+  aspect-ratio: 1;
+  min-height: calc(150px * var(--ui, 1));
+  padding: calc(6px * var(--ui, 1));
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid rgba(255, 255, 255, 0.09);
+  border-radius: var(--radius-sm, 9px);
+  overflow: hidden;
+}
+
+.prediction-item {
+  padding: calc(4px * var(--ui, 1)) calc(8px * var(--ui, 1));
+  border-radius: var(--radius-xs, 8px);
+  font-size: calc(15px * var(--ui, 1));
+  font-weight: 600;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* The word R1 would take, marked the way a selected key is. */
+.prediction-item.selected {
+  background: var(--blend-fill-reverse);
+  color: var(--accent-ink);
+}
+
+/* The D-pad is in the list: the box takes the ring a selected key takes, so the hand knows where it
+   is without looking away from the words. */
+.predictions.focused {
+  border-color: var(--accent-line);
+  box-shadow: 0 0 0 1px var(--accent-line), 0 6px 18px -10px var(--accent-glow);
+}
+
+.prediction {
+  display: flex;
+  flex-direction: column;
+  gap: calc(2px * var(--ui, 1));
+  min-height: calc(44px * var(--ui, 1));
+  padding: calc(6px * var(--ui, 1)) calc(9px * var(--ui, 1));
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid rgba(255, 255, 255, 0.09);
+  border-radius: var(--radius-sm, 9px);
+}
+
+.prediction-label {
+  color: var(--muted);
+  font-size: calc(10px * var(--ui, 1));
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  opacity: 0.7;
+  text-transform: uppercase;
+}
+
+.prediction-word {
+  font-size: calc(14px * var(--ui, 1));
+  font-weight: 600;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+
+/* A PIN field has no words to predict, so the column keeps only the key preview. */
+body.pin .prediction {
+  display: none;
+}
+
+.hint {
+  margin: calc(7px * var(--ui, 1)) 0 0;
+  text-align: center;
+  color: var(--muted);
+  font-size: calc(10.5px * var(--ui, 1));
+  letter-spacing: 0.02em;
+}

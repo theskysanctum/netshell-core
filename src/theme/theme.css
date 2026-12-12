@@ -1,0 +1,260 @@
+/* NetShell's UI fonts and Material Symbols are kept next to the app (src/fonts) so the launcher
+   looks the same without a network. Licences sit beside them. */
+@font-face {
+  font-family: 'NetShell Roboto';
+  font-style: normal;
+  font-weight: 100 900;
+  font-display: swap;
+  src: url('fonts/Roboto.ttf') format('truetype');
+}
+
+@font-face {
+  font-family: 'NetShell Exo 2';
+  font-style: normal;
+  font-weight: 100 900;
+  font-display: swap;
+  src: url('fonts/Exo2.ttf') format('truetype');
+}
+
+@font-face {
+  font-family: 'NetShell Rajdhani';
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url('fonts/Rajdhani.ttf') format('truetype');
+}
+
+@font-face {
+  font-family: 'NetShell Orbitron';
+  font-style: normal;
+  font-weight: 100 900;
+  font-display: swap;
+  src: url('fonts/Orbitron.ttf') format('truetype');
+}
+
+@font-face {
+  font-family: 'Inter';
+  font-style: normal;
+  font-weight: 100 900;
+  font-display: swap;
+  src: url('fonts/inter-latin.woff2') format('woff2');
+}
+
+@font-face {
+  font-family: 'Material Symbols Outlined';
+  font-style: normal;
+  font-weight: 400;
+  font-display: block;
+  src: url('fonts/material-symbols.woff2') format('woff2');
+}
+
+:root {
+  --bg: #000000;
+  --panel: rgba(0, 0, 0, 0.96);
+  --stroke: rgba(255, 255, 255, 0.1);
+  --stroke-soft: rgba(255, 255, 255, 0.06);
+  --text: #ffffff;
+  --muted: #ffffff;
+  /* The backdrop is black, at this opacity. 90% is the shipped setting; its slider in Settings →
+     Theme changes it. */
+  --scrim: 0.9;
+
+  /* Black chrome, accent only for what is selected or focused. NetShell's accent is a solid
+     color; its outline is the same color at 85% and its glow at 48%, never a translucent wash. */
+  --accent: #f2f2f2;
+  --accent-secondary: #747474;
+  --accent-line: #cdcdcd;
+  --accent-glow: rgba(116, 116, 116, 0.85);
+  --accent-soft: rgba(242, 242, 242, 0.14);
+  --accent-ink: #ffffff;
+
+  /* The backdrop is black, never a theme colour: --scrim sets how much of the desktop it hides, and
+     the picture and blur behind it are optional. theme.js fills the last two in. */
+  --backdrop-rgb: 0, 0, 0;
+  --backdrop-image: none;
+  --backdrop-blur: 0px;
+
+  /* The accent's and secondary's shades blended into one band. theme.js fills these in; the values
+     here are what a window shows before it has read the preferences. */
+  --blend: linear-gradient(150deg, #fdfdfd, #6d6d6d);
+  --blend-reverse: linear-gradient(330deg, #fdfdfd, #6d6d6d);
+  --accent-fill: #7c3aed;
+  --blend-fill: linear-gradient(150deg, #8b5cf6, #4c1d95);
+  --blend-fill-reverse: linear-gradient(330deg, #fdfdfd, #6d6d6d);
+  --blend-rule: linear-gradient(90deg, transparent, #fdfdfd, #6d6d6d, transparent);
+  --backdrop-panel: rgba(0, 0, 0, 0.94);
+
+  /* Six shades of the accent, filled in by theme.js: three lifted with white, the accent, two sunk
+     below it. A primary button is shades 200→400; a selected row's wash is shade-600 at low alpha. */
+  --shade-100: #fdfdfd;
+  --shade-200: #f8f8f8;
+  --shade-300: #f4f4f4;
+  --shade-400: #f2f2f2;
+  --shade-500: #a9a9a9;
+  --shade-600: #6d6d6d;
+
+  /* One corner and one shadow language across every window. */
+  --radius-lg: 16px;
+  --radius: 12px;
+  --radius-sm: 9px;
+  --radius-xs: 7px;
+  --elev-1: 0 2px 10px rgba(0, 0, 0, 0.35);
+  --elev-2: 0 14px 32px -14px rgba(0, 0, 0, 0.85);
+  --elev-3: 0 28px 60px -28px rgba(0, 0, 0, 0.95);
+  --speed: 140ms;
+  --ease: cubic-bezier(0.33, 1, 0.68, 1);
+  --font: "NetShell Exo 2", "NetShell Roboto", "Segoe UI Variable Display", "Segoe UI", system-ui, -apple-system, sans-serif;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  height: 100%;
+  margin: 0;
+}
+
+body {
+  background: transparent;
+  color: var(--text);
+  font-family: var(--font);
+  font-size: 14px;
+  overflow: hidden;
+  -webkit-user-select: none;
+  user-select: none;
+  cursor: default;
+}
+
+button {
+  border: 0;
+  padding: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+  transition: color var(--speed) var(--ease), background var(--speed) var(--ease),
+    border-color var(--speed) var(--ease), opacity var(--speed) var(--ease);
+}
+
+/* One focus ring for the whole shell, drawn from the accent's outline shade. */
+:focus-visible {
+  outline: 2px solid var(--accent-line);
+  outline-offset: 2px;
+}
+
+::selection {
+  background: color-mix(in srgb, var(--accent) 30%, transparent);
+  color: var(--text);
+}
+
+input {
+  font: inherit;
+  color: inherit;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    transition-duration: 1ms !important;
+    animation-duration: 1ms !important;
+    animation-iteration-count: 1 !important;
+  }
+}
+
+/* A Material Symbols glyph: the span's text is the icon's name (a ligature), e.g. "search". */
+.icon {
+  display: inline-block;
+  direction: ltr;
+  font-family: 'Material Symbols Outlined';
+  font-size: 20px;
+  font-style: normal;
+  font-weight: normal;
+  font-variation-settings: 'FILL' 0, 'wght' 400, 'GRAD' 0, 'opsz' 24;
+  letter-spacing: normal;
+  line-height: 1;
+  white-space: nowrap;
+  font-feature-settings: 'liga';
+  -webkit-font-smoothing: antialiased;
+  user-select: none;
+}
+
+::-webkit-scrollbar {
+  width: 10px;
+  height: 10px;
+}
+
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+  border: 3px solid transparent;
+  border-radius: 99px;
+  background: rgba(255, 255, 255, 0.14);
+  background-clip: content-box;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: rgba(255, 255, 255, 0.26);
+  background-clip: content-box;
+}
+
+/* NetShell's highlight, shared by everything that answers the pointer. It is the ring the grid's
+   tiles wear: a thin solid accent border, faded in on hover or focus. Nothing is lit up with a pale
+   wash behind it. */
+/* The ring is a pseudo-element laid over the control, so each one has to be its own containing
+   block. The grid's edit and remove buttons are already positioned and keep their own. */
+:is(
+  .power-button, .power-item, .rom-platform, .add-button, .add-item, .site-secondary, .site-cancel,
+  .site-danger, .settings-button, .settings-tab, .settings-back, .start-icon, .setting-button,
+  .scrape-candidate, .network-connect, .icon-button, .status-button, .button, .nav-switch,
+  .launcher-button, .bar-item, .bar-status-button, .tab, .game-back, .game-filter
+) {
+  position: relative;
+}
+
+:is(
+  .power-button, .power-item, .rom-platform, .add-button, .add-item, .site-secondary, .site-cancel,
+  .site-danger, .settings-button, .settings-tab, .settings-back, .start-icon, .setting-button,
+  .scrape-candidate, .network-connect, .icon-button, .status-button, .button, .nav-switch,
+  .launcher-button, .bar-item, .bar-status-button, .tab, .game-back, .game-filter,
+  .tile, .tile-edit, .tile-remove
+)::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  padding: 2px;
+  border-radius: inherit;
+  background: var(--accent);
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  mask-composite: exclude;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 120ms ease;
+}
+
+:is(
+  .power-button, .power-item, .rom-platform, .add-button, .add-item, .site-secondary, .site-cancel,
+  .site-danger, .settings-button, .settings-tab, .settings-back, .start-icon, .setting-button,
+  .scrape-candidate, .network-connect, .icon-button, .status-button, .button, .nav-switch,
+  .launcher-button, .bar-item, .bar-status-button, .tab, .game-back, .game-filter,
+  .tile, .tile-edit, .tile-remove
+):hover:not(:disabled)::after,
+:is(
+  .power-button, .power-item, .rom-platform, .add-button, .add-item, .site-secondary, .site-cancel,
+  .site-danger, .settings-button, .settings-tab, .settings-back, .start-icon, .setting-button,
+  .scrape-candidate, .network-connect, .icon-button, .status-button, .button, .nav-switch,
+  .launcher-button, .bar-item, .bar-status-button, .tab, .game-back, .game-filter,
+  .tile, .tile-edit, .tile-remove
+):focus-visible::after {
+  opacity: 1;
+}
+
+
+/* The pointer is Windows' own. electron/cursor.js hands the accent dot to the system, so every
+   window — NetShell's included — lets it draw instead of hiding it and painting a second one. */
