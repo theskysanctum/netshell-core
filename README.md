@@ -137,10 +137,10 @@ Each app keeps its registry at its own path under its own app-data folder. Never
 
 ### The on-screen key grid
 
-`src/keyboard/` is the one page two programs show: the launcher's keyboard window
-(`electron/keyboard.js`) and Play's (`netshell-play/keyboard.js`). The grid is shared; the door is
-each program's, because who owns the pad and where a key goes differ per program — the launcher types
-system-wide through SendInput, Play types into its own fields.
+`src/keyboard/` is one page any program can show: the launcher's keyboard window
+(`electron/keyboard.js`) is its only host today. The grid is shared; the door is each program's,
+because who owns the pad and where a key goes differ per program — the launcher types system-wide
+through SendInput, and a page that types into its own fields would keep its own door.
 
 The page only knows `window.keyboard`, which the host's preload exposes:
 

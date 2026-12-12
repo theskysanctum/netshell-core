@@ -1,9 +1,9 @@
 'use strict'
 
 // Every API credential the family uses, in one file in NetShell's own profile:
-// <appData>/netshell/api.json. Settings → API in the launcher is the only editor; NetShell Play and
-// NetShell Store read the same file for the services they hand to an emulator or a download, so a
-// key is typed once and no app keeps a private copy. The file lives in the profile, never in an app
+// <appData>/netshell/api.json. Settings → API in the launcher is the only editor; an emulator it
+// starts and NetShell Store read the same file for the services they hand to a game or a download,
+// so a key is typed once and no app keeps a private copy. The file lives in the profile, never in an app
 // folder, so it cannot be committed or shipped.
 
 const fs = require('node:fs')

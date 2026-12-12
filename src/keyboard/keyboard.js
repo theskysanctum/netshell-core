@@ -2,7 +2,7 @@
 
 // The on-screen key grid: it draws the keys, keeps the selection, shift, caps and modifier state,
 // and hands every key to the host to be typed into the focused window. All navigation arrives as
-// actions from the host's keyboard window — NetShell's electron/keyboard.js, Play's keyboard.js — since
+// actions from the host's keyboard window — NetShell's electron/keyboard.js is the one today — since
 // the window itself never takes focus.
 //
 // The grid is drawn in the shell's own theme, which sits beside it in the core (../theme): the host
