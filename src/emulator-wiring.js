@@ -1,14 +1,14 @@
 'use strict'
 
 // Emulator detection plus the config wiring that makes a fresh emulator install usable: point its
-// BIOS/firmware folder at NetShell's shared BIOS root, point RetroArch's system_directory and cores
+// BIOS/firmware folder at NetStar Shell's shared BIOS root, point RetroArch's system_directory and cores
 // folder at it, and push a RetroAchievements login into every emulator that supports one.
 //
 // Every step is idempotent and per-emulator: a missing or locked config for one emulator does not
 // stop the others, and running the same pass twice changes no file the second time.
 //
 // The input side is wired the same way: a pad driver that cannot see a DualSense is what a fresh
-// emulator ships with, and NetShell stands its own virtual pad down for an emulator to read the
+// emulator ships with, and NetStar Shell stands its own virtual pad down for an emulator to read the
 // controller itself, so RetroArch, RPCS3, Xenia and MAME are moved to a driver that reads one.
 // Cemu is not: its controller lives in a per-slot profile that names the pad by its SDL GUID, which
 // cannot be written without the pad in hand — its API is chosen in Cemu's own settings.
@@ -605,10 +605,10 @@ function wireBios(emulator, options = {}) {
   }
 }
 
-/** The pad NetShell has open, as its feed publishes it, so a wiring pass started anywhere knows it. */
+/** The pad NetStar Shell has open, as its feed publishes it, so a wiring pass started anywhere knows it. */
 function connectedPad(appDataDir) {
   try {
-    const file = path.join(appDataDir || defaultAppDataDirectory(), 'netshell', 'pad-feed.json')
+    const file = path.join(appDataDir || defaultAppDataDirectory(), 'netstar-shell', 'pad-feed.json')
     const pad = JSON.parse(fs.readFileSync(file, 'utf8')).pad
     return {
       name: String((pad && pad.name) || ''),
@@ -619,10 +619,10 @@ function connectedPad(appDataDir) {
   }
 }
 
-// RetroArch's own retroarch.cfg stays the user's, so NetShell's living-room settings are a second
+// RetroArch's own retroarch.cfg stays the user's, so NetStar Shell's living-room settings are a second
 // file the launch points at with --appendconfig. Nothing on screen but the game — no OSD, no
 // notifications, no way into the menu from a stray shoulder press — and the Guide button back to
-// NetShell's card to quit, since a pad in a living room has no Escape key. RetroArch writes its
+// NetStar Shell's card to quit, since a pad in a living room has no Escape key. RetroArch writes its
 // config on exit, so this file has to be the one it is told about, never the one it saves to.
 //
 // The port 1 block below has been broken and repaired four times, always by a tidying change: a
@@ -631,15 +631,15 @@ function connectedPad(appDataDir) {
 // RetroArch sees, which electron/gamepad.js counts at launch; the XInput slot is a different
 // number), and do not let autodetection back on. test/retroarch-kiosk.test.js fails if any of that
 // happens, and says which line broke.
-const RETROARCH_KIOSK_FILE = 'netshell-retroarch.cfg'
+const RETROARCH_KIOSK_FILE = 'netstar-retroarch.cfg'
 // The kiosk text, with port 1 asking for the pad at `padIndex`. The caller works the index out from
-// the pads NetShell can see at that moment; it is never an XInput slot number, which is a different
+// the pads NetStar Shell can see at that moment; it is never an XInput slot number, which is a different
 // count from the one RetroArch uses.
 function retroArchKiosk(padIndex) {
   const index = Number.isInteger(padIndex) && padIndex >= 0 ? padIndex : 1
   return [
-  '# Written by NetShell and loaded with --appendconfig, so RetroArch\'s own retroarch.cfg is left',
-  '# alone. NetShell rewrites this file whenever it changes, so edits here are temporary.',
+  '# Written by NetStar Shell and loaded with --appendconfig, so RetroArch\'s own retroarch.cfg is left',
+  '# alone. NetStar Shell rewrites this file whenever it changes, so edits here are temporary.',
   '',
   '# An appended config is merged into the emulator\'s own on exit, which would make these settings',
   '# permanent and quietly rewrite the retroarch.cfg this file exists to leave alone.',
@@ -743,7 +743,7 @@ function retroArchKiosk(padIndex) {
     'input_game_focus_toggle',
   ].flatMap((key) => [`${key} = "nul"`, `${key}_btn = "nul"`]),
   '',
-  '# Leaving is the launcher\'s: Guide opens NetShell\'s card, and its first row closes this',
+  '# Leaving is the launcher\'s: Guide opens NetStar Shell\'s card, and its first row closes this',
   '# emulator the way Alt+F4 would. RetroArch must not quit on a pad button as well, or the card',
   '# would open over a game that is already going away. Escape keeps working for a keyboard.',
   'quit_press_twice = "false"',
@@ -760,7 +760,7 @@ function retroArchKiosk(padIndex) {
 /**
  * The kiosk file beside a RetroArch exe, written every pass so an old copy cannot outlive the
  * settings it was written for - including the port 1 index, which a launch works out from the pads
- * NetShell can see and rewrites before it starts the emulator. One controller is the case left out
+ * NetStar Shell can see and rewrites before it starts the emulator. One controller is the case left out
  * of the argument; a caller that has counted them passes the count.
  */
 function writeRetroArchKiosk(emulator, padIndex) {
@@ -783,7 +783,7 @@ function replaceFlatSetting(file, key, wanted, corrected) {
 }
 
 /**
- * Writes a file NetShell owns once: keeps(text) says whether what is already there is someone's own
+ * Writes a file NetStar Shell owns once: keeps(text) says whether what is already there is someone's own
  * configuration, and no text at all means there is nothing to write.
  */
 function writeOnce(file, text, keeps) {
@@ -796,7 +796,7 @@ function writeOnce(file, text, keeps) {
 }
 
 /**
- * The controller side of wiring. An emulator in front reads the pad itself, and NetShell stands its
+ * The controller side of wiring. An emulator in front reads the pad itself, and NetStar Shell stands its
  * own virtual pad down for it there, so a driver that cannot see the connected controller leaves it
  * with nothing at all. Each emulator has one small fix, and each of those leaves alone anything
  * somebody already chose.
@@ -812,9 +812,9 @@ function wireInput(emulator, options = {}) {
   const documentsDir = options.documentsDir || defaultDocumentsDirectory()
 
   switch (emulator.id) {
-    // RetroArch is wired to XInput, which here means NetShell's virtual Xbox pad: one pad for every
+    // RetroArch is wired to XInput, which here means NetStar Shell's virtual Xbox pad: one pad for every
     // controller the launcher knows, Xbox labels in every game, and the real controller left to
-    // NetShell — SDL would open the DualSense itself and paint its own player colour over the lights
+    // NetStar Shell — SDL would open the DualSense itself and paint its own player colour over the lights
     // chosen for it. Keeping that pad plugged in is main.js's half of the same decision.
     case 'retroarch':
       return replaceFlatSetting(

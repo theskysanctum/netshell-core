@@ -4,7 +4,7 @@
 // playable, and which emulator starts one.
 //
 // The apps keep their own settings - the ROM root, the per-platform registry, the dialogs - and
-// this module does the reading and the resolving, so NetShell's Gaming tab and NetShell ROMs list
+// this module does the reading and the resolving, so NetStar Shell's Gaming tab and NetStar ROMs list
 // and start the same library the same way.
 //
 //   core.library.scan({ romsRoot })                            every platform folder with games in it

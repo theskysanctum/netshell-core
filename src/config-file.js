@@ -1,6 +1,6 @@
 'use strict'
 
-// The one place NetShell edits an emulator's own config file.
+// The one place NetStar Shell edits an emulator's own config file.
 //
 // Three formats cover everything the emulators use here:
 //   flat   RetroArch's retroarch.cfg   key = "value"
@@ -8,7 +8,7 @@
 //   toml   melonDS's melonDS.toml      Dotted.Key = "C:\\path"
 //
 // Every write is idempotent: the file is only touched when the resulting text differs, so two
-// NetShell apps pointing PCSX2 at the same BIOS folder is a no-op the second time rather than a
+// NetStar Shell apps pointing PCSX2 at the same BIOS folder is a no-op the second time rather than a
 // timestamp change. Line endings of an existing file are preserved (these are Windows emulators
 // and most of them write CRLF), and a missing parent directory is created.
 

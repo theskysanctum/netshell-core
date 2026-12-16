@@ -18,7 +18,7 @@ const { platforms, retroArchCores, emulatorConfig, EmulatorRegistry, configFile,
 const root = path.join(__dirname, '..')
 const version = fs.readFileSync(path.join(root, 'VERSION'), 'utf8').trim()
 const baseline = JSON.parse(fs.readFileSync(path.join(root, 'data', 'baseline', 'slugs.json'), 'utf8'))
-const temp = fs.mkdtempSync(path.join(os.tmpdir(), 'netshell-core-selftest-'))
+const temp = fs.mkdtempSync(path.join(os.tmpdir(), 'netstar-core-selftest-'))
 
 /** Writes a throwaway file, with its folders, and hands back its path. */
 function fixture(file, bytes = 'x') {
@@ -245,8 +245,8 @@ try {
     const biosRoot = path.join(temp, 'BIOS-input')
     const emulator = { id: 'retroarch', name: 'RetroArch', installDir, exePath: path.join(installDir, 'retroarch.exe') }
 
-    // SDL opens the controller itself, which paints over the lights NetShell set for it; XInput only
-    // sees NetShell's virtual Xbox pad, so wiring moves it there.
+    // SDL opens the controller itself, which paints over the lights NetStar Shell set for it; XInput only
+    // sees NetStar Shell's virtual Xbox pad, so wiring moves it there.
     fs.writeFileSync(cfg, 'input_joypad_driver = "sdl2"\r\n')
     const first = wiring.wireInput(emulator, {})
     assert.equal(first.length, 1)
@@ -263,7 +263,7 @@ try {
 
   check('API keys: one store per profile, shared and trimmed, unknown fields dropped', () => {
     const appDataDir = path.join(temp, 'appdata-keys')
-    assert.equal(apiKeys.filePath({ appDataDir }), path.join(appDataDir, 'netshell', 'api.json'))
+    assert.equal(apiKeys.filePath({ appDataDir }), path.join(appDataDir, 'netstar-shell', 'api.json'))
 
     const written = apiKeys.set(
       {
@@ -400,9 +400,9 @@ try {
 
   check('Wiring: the pad comes from the feed when a pass is not handed one', () => {
     const appDataDir = path.join(temp, 'appdata-pad')
-    fs.mkdirSync(path.join(appDataDir, 'netshell'), { recursive: true })
+    fs.mkdirSync(path.join(appDataDir, 'netstar-shell'), { recursive: true })
     fs.writeFileSync(
-      path.join(appDataDir, 'netshell', 'pad-feed.json'),
+      path.join(appDataDir, 'netstar-shell', 'pad-feed.json'),
       JSON.stringify({ port: 1, token: 't', pid: 1, pad: { name: 'DualSense Wireless Controller', guid: '050057564C050000E60C000000006800' } }),
     )
     assert.deepEqual(wiring.connectedPad(appDataDir), {
@@ -424,7 +424,7 @@ try {
     )
   })
 
-  check('Library: a RetroArch launch appends the NetShell config, when it is there', () => {
+  check('Library: a RetroArch launch appends the NetStar Shell config, when it is there', () => {
     const installDir = path.join(temp, 'emu', 'RetroArch-launch')
     fs.mkdirSync(path.join(installDir, 'cores'), { recursive: true })
     const emulatorPath = path.join(installDir, 'retroarch.exe')

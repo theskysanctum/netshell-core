@@ -1,7 +1,7 @@
-/* NetShell's UI fonts and Material Symbols are kept next to the app (src/fonts) so the launcher
+/* NetStar Shell's UI fonts and Material Symbols are kept next to the app (src/fonts) so the launcher
    looks the same without a network. Licences sit beside them. */
 @font-face {
-  font-family: 'NetShell Roboto';
+  font-family: 'NetStar Roboto';
   font-style: normal;
   font-weight: 100 900;
   font-display: swap;
@@ -9,7 +9,7 @@
 }
 
 @font-face {
-  font-family: 'NetShell Exo 2';
+  font-family: 'NetStar Exo 2';
   font-style: normal;
   font-weight: 100 900;
   font-display: swap;
@@ -17,7 +17,7 @@
 }
 
 @font-face {
-  font-family: 'NetShell Rajdhani';
+  font-family: 'NetStar Rajdhani';
   font-style: normal;
   font-weight: 400;
   font-display: swap;
@@ -25,7 +25,7 @@
 }
 
 @font-face {
-  font-family: 'NetShell Orbitron';
+  font-family: 'NetStar Orbitron';
   font-style: normal;
   font-weight: 100 900;
   font-display: swap;
@@ -59,7 +59,7 @@
      Theme changes it. */
   --scrim: 0.9;
 
-  /* Black chrome, accent only for what is selected or focused. NetShell's accent is a solid
+  /* Black chrome, accent only for what is selected or focused. NetStar Shell's accent is a solid
      color; its outline is the same color at 85% and its glow at 48%, never a translucent wash. */
   --accent: #f2f2f2;
   --accent-secondary: #747474;
@@ -103,7 +103,7 @@
   --elev-3: 0 28px 60px -28px rgba(0, 0, 0, 0.95);
   --speed: 140ms;
   --ease: cubic-bezier(0.33, 1, 0.68, 1);
-  --font: "NetShell Exo 2", "NetShell Roboto", "Segoe UI Variable Display", "Segoe UI", system-ui, -apple-system, sans-serif;
+  --font: "NetStar Exo 2", "NetStar Roboto", "Segoe UI Variable Display", "Segoe UI", system-ui, -apple-system, sans-serif;
 }
 
 * {
@@ -202,7 +202,7 @@ input {
   background-clip: content-box;
 }
 
-/* NetShell's highlight, shared by everything that answers the pointer. It is the ring the grid's
+/* NetStar Shell's highlight, shared by everything that answers the pointer. It is the ring the grid's
    tiles wear: a thin solid accent border, faded in on hover or focus. Nothing is lit up with a pale
    wash behind it. */
 /* The ring is a pseudo-element laid over the control, so each one has to be its own containing
@@ -257,4 +257,4 @@ input {
 
 
 /* The pointer is Windows' own. electron/cursor.js hands the accent dot to the system, so every
-   window — NetShell's included — lets it draw instead of hiding it and painting a second one. */
+   window — NetStar Shell's included — lets it draw instead of hiding it and painting a second one. */

@@ -1,8 +1,8 @@
 {
-  "name": "netshell-core",
+  "name": "netstar-core",
   "version": "1.6.0",
   "private": true,
-  "description": "NetShell shared core: platform table, RetroArch core map and emulator config helpers",
+  "description": "NetStar shared core: platform table, RetroArch core map and emulator config helpers",
   "type": "commonjs",
   "main": "src/index.js",
   "engines": {

@@ -1,6 +1,6 @@
 'use strict'
 
-// The one place every NetShell window gets its colours and font from. One picked palette colour makes
+// The one place every NetStar Shell window gets its colours and font from. One picked palette colour makes
 // the whole shell: the accent for selection, focus and the pointer, and a deeper version of it as the
 // secondary every gradient turns towards. The backdrop behind it is always black, never a third colour,
 // at the opacity its own slider sets. Fills are a contrast-checked ramp so white text always reads.
@@ -9,7 +9,7 @@
   const DEFAULT_SECONDARY = '#747474'
   const DEFAULT_FONT = 'gaming'
   const SYSTEM_FALLBACK = '"Segoe UI Variable Display", "Segoe UI", system-ui, -apple-system, sans-serif'
-  const ROBOTO = `"NetShell Roboto", ${SYSTEM_FALLBACK}`
+  const ROBOTO = `"NetStar Roboto", ${SYSTEM_FALLBACK}`
 
   // The one hundred and twenty-eight themes Settings → Theme offers: sixteen colour families, each in
   // eight tones of itself, from a pale tint to a deep shade. Each one is a single colour: it becomes the
@@ -145,13 +145,13 @@
     '#4c596c',
     '#404a59',
   ]
-  // NetShell's UiFontResolver, translated to CSS. Roboto remains an explicit fallback so a
+  // NetStar Shell's UiFontResolver, translated to CSS. Roboto remains an explicit fallback so a
   // missing glyph in another face lands on the default instead of tofu.
   const FONT_STACKS = {
-    gaming: `"NetShell Exo 2", ${ROBOTO}`,
+    gaming: `"NetStar Exo 2", ${ROBOTO}`,
     roboto: ROBOTO,
-    rajdhani: `"NetShell Rajdhani", ${ROBOTO}`,
-    orbitron: `"NetShell Orbitron", ${ROBOTO}`,
+    rajdhani: `"NetStar Rajdhani", ${ROBOTO}`,
+    orbitron: `"NetStar Orbitron", ${ROBOTO}`,
   }
 
   const WHITE = [255, 255, 255]
@@ -178,7 +178,7 @@
     return toHex(value.map((channel) => channel * 0.48))
   }
 
-  // NetShell derives every other shade by multiplying the chosen color, rather than layering it at
+  // NetStar Shell derives every other shade by multiplying the chosen color, rather than layering it at
   // partial opacity. 0.48 is its secondary/glow color, and 0.82-0.88 its outline.
   function shade(hex, factor) {
     const value = parts(hex) || WHITE
@@ -289,7 +289,7 @@
     root.style.setProperty('--accent-line', shade(accent, 0.85))
     root.style.setProperty('--accent-glow', `rgba(${rgb(secondaryChannels)}, 0.85)`)
     root.style.setProperty('--accent-soft', `rgba(${rgb(channels)}, 0.14)`)
-    // NetShell's text is white everywhere, on a fill as much as on the chrome.
+    // NetStar Shell's text is white everywhere, on a fill as much as on the chrome.
     root.style.setProperty('--accent-ink', '#ffffff')
 
     // The accent keeps its six-shade scale, and every shell gradient is drawn from one band: the
@@ -325,10 +325,10 @@
     return { accent, secondary, font }
   }
 
-  window.NetShell = window.NetShell || {}
-  window.NetShell.PALETTES = PALETTES
-  window.NetShell.DEFAULT_ACCENT = DEFAULT_ACCENT
-  window.NetShell.DEFAULT_SECONDARY = DEFAULT_SECONDARY
-  window.NetShell.applyTheme = apply
-  window.applyNetShellTheme = apply
+  window.NetStar = window.NetStar || {}
+  window.NetStar.PALETTES = PALETTES
+  window.NetStar.DEFAULT_ACCENT = DEFAULT_ACCENT
+  window.NetStar.DEFAULT_SECONDARY = DEFAULT_SECONDARY
+  window.NetStar.applyTheme = apply
+  window.applyNetStarTheme = apply
 })()

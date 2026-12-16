@@ -1,8 +1,8 @@
 'use strict'
 
-// netshell-core - the shared capability behind the NetShell apps.
+// netstar-core - the shared capability behind the NetStar Shell apps.
 //
-//   const core = require('./vendor/netshell-core')
+//   const core = require('./vendor/netstar-core')
 //
 //   core.platforms.ensureSlugFoldersExist(romRoot)
 //   core.platforms.romFolder(romRoot, 'psx')             // guarded against unknown slugs

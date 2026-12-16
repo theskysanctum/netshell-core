@@ -1,8 +1,8 @@
-Upstream notice for material derived into NetShell Core.
+Upstream notice for material derived into NetStar Core.
 
 The platform table (data/platforms.json), the RetroArch core map (data/cores.json) and the
 behaviour of the emulator helpers in src/ are derived from GridShell, and the MIT notice below is
-reproduced as that licence requires. NetShell branding applies to this project; it does not
+reproduced as that licence requires. NetStar Shell branding applies to this project; it does not
 replace this attribution.
 
 ---

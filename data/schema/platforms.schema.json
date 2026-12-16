@@ -1,8 +1,8 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://github.com/theskysanctum/netshell-core/data/schema/platforms.schema.json",
-  "title": "NetShell Core platform table",
-  "description": "The frozen emulation platform list every NetShell app compiles in. Slugs are append-only: an app may have already created ROMs/<slug> folders from any slug in this file.",
+  "$id": "https://github.com/theskysanctum/netstar-core/data/schema/platforms.schema.json",
+  "title": "NetStar Core platform table",
+  "description": "The frozen emulation platform list every NetStar app compiles in. Slugs are append-only: an app may have already created ROMs/<slug> folders from any slug in this file.",
   "type": "object",
   "required": ["schemaVersion", "coreVersion", "platforms"],
   "additionalProperties": false,

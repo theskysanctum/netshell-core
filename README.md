@@ -1,10 +1,10 @@
-# NetShell Core
+# NetStar Core
 
-The shared capability behind the NetShell apps, vendored into each Electron app as one folder.
+The shared capability behind the NetStar apps, vendored into each Electron app as one folder.
 Plain CommonJS, no dependencies, no build step; every app copies it in and nothing talks to
 anything at runtime.
 
-The platform table and core map were generated from NetShell's predecessor project at commit
+The platform table and core map were generated from NetStar Shell's predecessor project at commit
 `8163e9df1ca49e5da77eaee534a0b350e3828feb`, which is archived and therefore a fixed,
 known-good snapshot. Attribution and the upstream MIT notice are in
 [CREDITS.md](CREDITS.md) and [LICENSE-UPSTREAM.txt](LICENSE-UPSTREAM.txt).
@@ -31,7 +31,7 @@ Three rules make "independent apps, intertwined capability" work:
 
 ```
 VERSION                       core version, x.y.z — bump on any behaviour change
-package.json                  name/main for `require('./vendor/netshell-core')`; no dependencies
+package.json                  name/main for `require('./vendor/netstar-core')`; no dependencies
 data/platforms.json           195 platforms: slug, name, category, extensions
 data/cores.json               61 platform → RetroArch core mappings
 data/baseline/slugs.json      append-only slug baseline + sha256
@@ -79,7 +79,7 @@ from their own config, and RetroArch's template is core-driven.
 RetroArch is also wired to **XInput** rather than to the physical pad: `input_joypad_driver =
 "xinput"` in its `retroarch.cfg`, so a RetroArch session plays from the shell's virtual Xbox pad and
 a PS1 or N64 core gets the same ordinary pad an XInput game would. Beside it the wiring writes
-`netshell-retroarch.cfg`, a kiosk fragment the launch points at with `--appendconfig` — no OSD or
+`netstar-retroarch.cfg`, a kiosk fragment the launch points at with `--appendconfig` — no OSD or
 notifications, no menu combo, no pad hotkeys, F2/F4 for save and load — so RetroArch's own config is
 left alone and the fragment is rewritten whenever the wiring runs.
 
@@ -99,14 +99,14 @@ a guessed key fails silently.
 Run once, from this folder:
 
 ```bash
-tools/sync-to-app.sh /c/path/to/app            # copies into vendor/netshell-core + writes CORE_VERSION
+tools/sync-to-app.sh /c/path/to/app            # copies into vendor/netstar-core + writes CORE_VERSION
 tools/sync-to-app.sh /c/path/to/app --check    # exits 1 if the app's copy differs
 ```
 
 Then, in Electron's main process (or a plain Node script):
 
 ```js
-const core = require('./vendor/netshell-core')
+const core = require('./vendor/netstar-core')
 
 core.platforms.ensureSlugFoldersExist(romRoot)        // <romRoot>/<slug> for all 195
 core.platforms.romFolder(romRoot, 'psx')              // guarded against unknown slugs
@@ -202,7 +202,7 @@ tagging, and `--check` in each app's CI after a sync.
 
 ### The API keys
 
-`src/api-keys.js` is the one store several programs read: `%APPDATA%\netshell\api.json`, with a
+`src/api-keys.js` is the one store several programs read: `%APPDATA%\netstar-shell\api.json`, with a
 service and its fields per known name (`igdb`, `realdebrid`, `retroachievements`, `github`). Only
 those services and fields survive a read or a write, so a hand-edited file cannot smuggle anything
 else in, and the file is never committed or shipped.
@@ -210,7 +210,7 @@ else in, and the file is never committed or shipped.
 ```js
 const keys = core.apiKeys.get({ appDataDir })     // every service, '' for the fields not filled in
 core.apiKeys.set({ igdb: { clientId, clientSecret } }, { appDataDir })
-core.apiKeys.filePath({ appDataDir })             // …/netshell/api.json
+core.apiKeys.filePath({ appDataDir })             // …/netstar-shell/api.json
 ```
 
 Pass the app's own `appDataDir` (Electron's `app.getPath('appData')`) so every program resolves the

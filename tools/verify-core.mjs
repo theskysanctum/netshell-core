@@ -57,7 +57,7 @@ if (pkg) {
   if (pkg.version !== version) {
     fail(`package.json version (${pkg.version}) does not match VERSION (${version})`)
   }
-  if (pkg.name !== 'netshell-core') fail(`package.json name must be netshell-core, got ${pkg.name}`)
+  if (pkg.name !== 'netstar-core') fail(`package.json name must be netstar-core, got ${pkg.name}`)
   if (pkg.main !== 'src/index.js') fail(`package.json main must be src/index.js, got ${pkg.main}`)
 }
 

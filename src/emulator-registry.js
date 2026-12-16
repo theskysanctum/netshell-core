@@ -2,7 +2,7 @@
 
 // One app's own record of which emulator it launches for which platform.
 //
-// Deliberately per-app state, never a shared file: two netshell-core apps must be able to disagree,
+// Deliberately per-app state, never a shared file: two netstar-core apps must be able to disagree,
 // be installed in either order, or be absent, without affecting each other. What is shared is the
 // slug vocabulary (platforms.js) and the emulator config writers, not this registry.
 
@@ -44,7 +44,7 @@ class EmulatorRegistry {
   /**
    * Writes via a temp file and a rename, so a crash mid-write cannot leave a truncated registry.
    * A destination another window is holding open is retried briefly, then dropped, matching how
-   * NetShell's own settings store behaves.
+   * NetStar Shell's own settings store behaves.
    */
   save(filePath) {
     const directory = path.dirname(path.resolve(filePath))

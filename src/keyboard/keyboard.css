@@ -81,7 +81,7 @@ body {
   height: calc(19px * var(--ui, 1));
   margin: 0 1px;
   background: var(--accent);
-  /* NetShell's caret fades out and back over one second, not a hard on/off blink. */
+  /* NetStar Shell's caret fades out and back over one second, not a hard on/off blink. */
   animation: blink 1s ease-in-out infinite;
 }
 

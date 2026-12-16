@@ -1,10 +1,10 @@
 #!/usr/bin/env bash
-# Vendors NetShell Core into an app, or checks whether the app's copy is current.
+# Vendors NetStar Core into an app, or checks whether the app's copy is current.
 #
-#   tools/sync-to-app.sh /c/path/to/app              copy the core into <app>/vendor/netshell-core
+#   tools/sync-to-app.sh /c/path/to/app              copy the core into <app>/vendor/netstar-core
 #   tools/sync-to-app.sh /c/path/to/app --check      exit 1 if the app's copy differs from here
 #
-# The app's vendor/netshell-core/CORE_VERSION records the core version and a content hash, so
+# The app's vendor/netstar-core/CORE_VERSION records the core version and a content hash, so
 # drift is a one-line answer. --check hashes the app's own files, so an edited vendored copy is
 # caught too. Never edit a vendored copy: change the core, then re-run this.
 
@@ -22,7 +22,7 @@ fi
 
 app_path=$1
 mode=${2:-}
-dest="$app_path/vendor/netshell-core"
+dest="$app_path/vendor/netstar-core"
 
 if [ ! -d "$app_path" ]; then
   echo "sync-core: $app_path is not a directory" >&2
@@ -79,4 +79,4 @@ printf '%s\n' "$here_stamp" > "$dest/CORE_VERSION"
 
 echo "sync-core: vendored $(echo "$here_stamp" | head -1 | cut -d' ' -f2) into $dest"
 echo "sync-core: use it from the app with:"
-echo "  const core = require('./vendor/netshell-core')"
+echo "  const core = require('./vendor/netstar-core')"

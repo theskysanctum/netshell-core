@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://github.com/theskysanctum/netshell-core/data/schema/cores.schema.json",
-  "title": "NetShell Core RetroArch core map",
+  "$id": "https://github.com/theskysanctum/netstar-core/data/schema/cores.schema.json",
+  "title": "NetStar Core RetroArch core map",
   "description": "Platform slug to RetroArch core base name, for the subset of platforms with a confidently known core. The app appends _libretro.dll when it needs the file name.",
   "type": "object",
   "required": ["schemaVersion", "coreVersion", "cores"],
